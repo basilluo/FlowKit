@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.basil.flow.mapper.workflow.EmsWorkflowInstanceTokenMapper">
+
+    <!-- 基础结果映射 -->
+    <resultMap id="BaseResultMap" type="com.basil.flow.model.po.EmsWorkflowInstanceTokenPO">
+        <id column="id" property="id"/>
+        <result column="token_code" property="tokenCode"/>
+        <result column="workflow_instance_code" property="workflowInstanceCode"/>
+        <result column="node_code" property="nodeCode"/>
+        <result column="token_status" property="tokenStatus"/>
+        <result column="parent_token_code" property="parentTokenCode"/>
+        <result column="arrive_time" property="arriveTime"/>
+        <result column="is_deleted" property="isDeleted"/>
+        <result column="creator" property="creator"/>
+        <result column="gmt_create" property="gmtCreate"/>
+        <result column="gmt_modified" property="gmtModified"/>
+    </resultMap>
+
+    <!-- 通用查询列 -->
+    <sql id="BaseColumns">
+        id, token_code, workflow_instance_code, node_code,
+        token_status, parent_token_code, arrive_time,
+        is_deleted, creator, gmt_create, gmt_modified
+    </sql>
+
+</mapper>

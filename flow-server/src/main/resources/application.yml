@@ -1,0 +1,41 @@
+server:
+  port: 8080
+
+spring:
+  datasource:
+    druid:
+      url: jdbc:mysql://localhost:3306/flow-engine?useUnicode=true&characterEncoding=utf-8&serverTimezone=GMT%2B8&allowMultiQueries=true
+      username: root
+      password: Lx@202206
+      driver-class-name: com.mysql.cj.jdbc.Driver
+  mvc:
+    servlet:
+      load-on-startup: 1
+  http:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+  application:
+    name: flow-kit
+  resources:
+    add-mappings: false
+  main:
+    allow-bean-definition-overriding: true
+  redis:
+    host: r-2ze6ad2yuqyrlqluflpd.redis.rds.aliyuncs.com
+    port: 6379
+    password: xlian_redis_Dev
+    database: 0
+
+mybatis:
+  config-location: classpath:mybatis/mybatis-config.xml
+  mapper-locations: classpath:mybatis/mapper/*.xml
+mybatis-plus:
+  global-config:
+    db-config:
+      select-strategy: not_empty
+      update-strategy: not_null
+      insert-strategy: not_empty
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
