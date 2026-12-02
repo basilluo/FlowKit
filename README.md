@@ -1,7 +1,6 @@
 # FlowKit
-<<<<<<< HEAD
 
-轻量级可嵌入的 Java 工作流引擎 SDK。提供流程模板设计、创建实例、审批/驳回/加签/转交、条件分支路由等完整工作流能力，支持**序列号驱动**和**图驱动**两种引擎模式。
+轻量级可嵌入的 Java 工作流引擎 SDK。提供流程模板设计、创建实例、审批/驳回/加签/转交、条件分支路由等完整工作流能力。
 
 第三方项目通过 Maven 引入 SDK 模块，注入 `WorkflowEngine` 即可在应用内直接调用工作流能力，无需独立部署工作流服务。
 
@@ -40,8 +39,9 @@ FlowKit/
 | `biz-flow-api` | DTO 和 SPI 接口定义（`AccountQueryService`、`ApprovalRule` 等） |
 | `biz-flow` | 数据持久层（表结构、Mapper、Service） |
 | `flow-engine-core` | 引擎核心，包含 `WorkflowEngine` 接口及全部流程执行逻辑 |
+| `flow-ui` | 简易前端页面，也配置流程 |
 
-`flow-server` 和 `flow-ui` 仅用于本地验证和开发调试，不参与集成。
+`flow-server` 仅用于本地验证和开发调试，不参与集成。
 
 ---
 
@@ -77,6 +77,14 @@ FlowKit/
 <dependency>
     <groupId>com.basil.flow</groupId>
     <artifactId>biz-flow-api</artifactId>
+    <version>2.0-SNAPSHOT</version>
+</dependency>
+```
+
+```xml
+<dependency>
+    <groupId>com.basil.flow</groupId>
+    <artifactId>flow-ui</artifactId>
     <version>2.0-SNAPSHOT</version>
 </dependency>
 ```
