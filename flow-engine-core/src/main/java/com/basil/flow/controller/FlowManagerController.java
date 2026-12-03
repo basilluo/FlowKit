@@ -9,15 +9,14 @@ import com.basil.flow.common.enums.BusinessTypeEnum;
 import com.basil.flow.common.enums.WorkflowFixedParamEnum;
 import com.basil.flow.manager.FlowManagerAppManager;
 import com.basil.flow.model.dataObject.workflow.*;
-import com.basil.flow.model.dataObject.workflow.*;
-import com.basil.flow.model.po.EmsWorkflowPO;
+import com.basil.flow.model.po.WorkflowPO;
 import com.basil.flow.model.vo.workflow.ConditionLeftValueOptionVO;
 import com.basil.flow.model.vo.workflow.GraphWorkflowDetailVO;
 import com.basil.flow.model.vo.workflow.WorkflowApprovalRuleListVO;
 import com.basil.flow.model.vo.workflow.WorkflowSimpleVO;
 import com.basil.flow.model.vo.workflow.WorkflowTemplateDetailVO;
 import com.basil.flow.model.vo.workflow.WorkflowTemplateListVO;
-import com.basil.flow.service.workflow.EmsWorkflowService;
+import com.basil.flow.service.WorkflowService;
 import com.basil.flow.common.permission.UserContext;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.validation.annotation.Validated;
@@ -43,7 +42,7 @@ public class FlowManagerController extends BaseController {
     @Resource
     private FlowManagerAppManager flowManagerAppManager;
     @Resource
-    private EmsWorkflowService workflowService;
+    private WorkflowService workflowService;
 
     /**
      * 新增审批流程模板
@@ -110,10 +109,10 @@ public class FlowManagerController extends BaseController {
      */
     @PostMapping("/simpleList")
     public BaseResult<List<WorkflowSimpleVO>> simpleList() {
-        List<EmsWorkflowPO> all = workflowService.list();
+        List<WorkflowPO> all = workflowService.list();
         List<WorkflowSimpleVO> voList = all.stream()
                 .filter(po -> po.getIsDeleted() == null || !po.getIsDeleted())
-                .sorted(Comparator.comparing(EmsWorkflowPO::getGmtCreate, Comparator.nullsLast(Comparator.reverseOrder())))
+                .sorted(Comparator.comparing(WorkflowPO::getGmtCreate, Comparator.nullsLast(Comparator.reverseOrder())))
                 .map(po -> new WorkflowSimpleVO()
                         .setWorkflowCode(po.getWorkflowCode())
                         .setWorkflowName(po.getWorkflowName())

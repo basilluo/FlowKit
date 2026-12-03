@@ -2,7 +2,7 @@ package com.basil.flow.core.node;
 
 import com.basil.flow.common.enums.WorkflowNodeTypeEnum;
 import com.basil.flow.model.WorkflowNodeDTO;
-import com.basil.flow.model.po.EmsWorkflowInstancePO;
+import com.basil.flow.model.po.WorkflowInstancePO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -24,7 +24,7 @@ import org.springframework.stereotype.Component;
 public class LogicWorkflowNode extends AbstractWorkflowNodeStrategy {
 
     @Override
-    public void doExecute(EmsWorkflowInstancePO instancePO, WorkflowNodeDTO node) {
+    public void doExecute(WorkflowInstancePO instancePO, WorkflowNodeDTO node) {
         log.warn("运行时遇到意外的条件分支逻辑节点(应在创建实例时已穿透): " +
                         "workflowInstanceCode={}, nodeCode={}, nodeName={}",
                 instancePO.getWorkflowInstanceCode(),

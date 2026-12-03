@@ -84,12 +84,6 @@ const router = createRouter({
       component: () => import('@/views/workflow/WorkflowMockSubmit.vue'),
       meta: { title: '模拟提交' },
     },
-    {
-      path: '/workflow/distribute',
-      name: 'WorkflowDistribute',
-      component: () => import('@/views/workflow/WorkflowDistribute.vue'),
-      meta: { title: '审批流程分配' },
-    },
   ],
 })
 

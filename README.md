@@ -448,35 +448,35 @@ AbstractWorkflowNodeStrategy
 
 ### 流程定义
 
-| 表名 | 说明 |
-|---|---|
-| `t_ems_workflow` | 流程模板主表 |
-| `t_ems_workflow_node` | 流程节点 |
-| `t_ems_workflow_node_recipient` | 节点审批人规则 |
-| `t_ems_workflow_transition` | 连线（图引擎） |
-| `t_workflow_node_branch` | 条件分支（图引擎） |
-| `t_workflow_condition_group` | 条件组（支持嵌套） |
-| `t_workflow_condition_item` | 条件项 |
-| `t_workflow_parameter_definition` | 业务参数定义 |
+| 表名                                | 说明        |
+|-----------------------------------|-----------|
+| `t_workflow`                      | 流程模板主表    |
+| `t_workflow_node`                 | 流程节点      |
+| `t_workflow_node_recipient`       | 节点审批人规则   |
+| `t_workflow_transition`           | 连线（图引擎）   |
+| `t_workflow_node_branch`          | 条件分支（图引擎） |
+| `t_workflow_condition_group`      | 条件组（支持嵌套） |
+| `t_workflow_condition_item`       | 条件项       |
+| `t_workflow_parameter_definition` | 业务参数定义    |
 
 ### 流程实例
 
-| 表名 | 说明 |
-|---|---|
-| `t_ems_workflow_instance` | 流程实例（含快照 JSON） |
-| `t_ems_workflow_instance_node` | 实例节点 |
-| `t_ems_workflow_instance_node_hierarchy` | 节点审批层级 |
-| `t_ems_workflow_instance_node_recipient` | 实例审批事项 |
-| `t_ems_workflow_instance_notify_record` | 抄送通知记录 |
-| `t_ems_workflow_log` | 流程日志 |
+| 表名                                   | 说明             |
+|--------------------------------------|----------------|
+| `t_workflow_instance`                | 流程实例（含快照 JSON） |
+| `t_workflow_instance_node`           | 实例节点           |
+| `t_workflow_instance_node_hierarchy` | 节点审批层级         |
+| `t_workflow_instance_node_recipient` | 实例审批事项         |
+| `t_workflow_instance_notify_record`  | 抄送通知记录         |
+| `t_workflow_log`                     | 流程日志           |
 
 ### 分配与推送
 
-| 表名 | 说明 |
-|---|---|
-| `t_ems_workflow_distribute` | 业务类型 + 组织 → 流程模板映射 |
-| `t_ems_push_task` | 消息推送任务 |
-| `t_ems_push_task_record` | 推送记录 |
+| 表名                       | 说明                 |
+|--------------------------|--------------------|
+| `t_workflow_distribute`  | 业务类型 + 组织 → 流程模板映射 |
+| `t_ems_push_task`        | 消息推送任务             |
+| `t_ems_push_task_record` | 推送记录               |
 
 > 所有表共享基础字段：`id`、`gmt_create`、`gmt_modified`、`creator`、`modifier`、`is_deleted`、`remark`。
 

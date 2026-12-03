@@ -6,10 +6,7 @@ import com.basil.flow.common.enums.WorkflowNodeTypeEnum;
 import com.basil.flow.common.enums.WorkflowStatusEnum;
 import com.basil.flow.model.WorkflowNodeDTO;
 import com.basil.flow.model.po.*;
-import com.basil.flow.service.workflow.*;
-import com.basil.flow.model.po.*;
-import com.basil.flow.service.WorkflowConditionGroupService;
-import com.basil.flow.service.workflow.*;
+import com.basil.flow.service.*;
 import com.basil.flow.common.redis.SequenceGenerator;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -26,28 +23,27 @@ import java.util.stream.Collectors;
 @Slf4j
 public class SerialWorkflowEngine extends AbstractWorkflowEngine {
     @Resource
-    private EmsWorkflowNodeService workflowNodeService;
+    private WorkflowNodeService workflowNodeService;
     @Resource
-    private EmsWorkflowInstanceService workflowInstanceService;
+    private WorkflowInstanceService workflowInstanceService;
     @Resource
-    private EmsWorkflowNodeRecipientService workflowNodeRecipientService;
+    private WorkflowNodeRecipientService workflowNodeRecipientService;
     @Resource
     private SequenceGenerator sequenceGenerator;
     @Resource
-    private EmsWorkflowInstanceNodeHierarchyService nodeHierarchyService;
+    private WorkflowInstanceNodeHierarchyService nodeHierarchyService;
     @Resource
-    private EmsWorkflowInstanceNodeService workflowInstanceNodeService;
+    private WorkflowInstanceNodeService workflowInstanceNodeService;
     @Resource
     private WorkflowConditionGroupService workflowConditionGroupService;
 
     @Override
-    public String createWorkflowInstance(EmsWorkflowPO workflowPO, String associationCode, String submitter, String businessCode, String businessType, String businessSnapshot) {
+    public String createWorkflowInstance(WorkflowPO workflowPO, String associationCode, String submitter, String businessCode, String businessType, String businessSnapshot) {
         log.info("SerialWorkflowEngine-createWorkflowInstance:workflowPO={},associationCode={},submitter={},businessCode={},businessType={}", workflowPO, associationCode, submitter, businessCode, businessType);
-        EmsWorkflowInstancePO instancePO = new EmsWorkflowInstancePO();
+        WorkflowInstancePO instancePO = new WorkflowInstancePO();
         String workflowInstanceCode = sequenceGenerator.getIncreaseSeq(SequenceEnum.WORKFLOW_INSTANCE);
         instancePO.setWorkflowInstanceCode(workflowInstanceCode);
         instancePO.setWorkflowCode(workflowPO.getWorkflowCode());
-        instancePO.setAssociationCode(associationCode);
         instancePO.setBusinessCode(businessCode);
         instancePO.setBusinessType(businessType);
         instancePO.setWorkflowCode(workflowPO.getWorkflowCode());
@@ -56,20 +52,20 @@ public class SerialWorkflowEngine extends AbstractWorkflowEngine {
         instancePO.setStatus(WorkflowStatusEnum.SUBMITTED.getCode());
         instancePO.setCreator(submitter);
         instancePO.setBusinessSnapshot(businessSnapshot);
-        List<EmsWorkflowNodePO> workflowNodePOList = workflowNodeService.getByWorkflowCode(workflowPO.getWorkflowCode());
-        List<String> nodeCodeList = workflowNodePOList.stream().map(EmsWorkflowNodePO::getWorkflowNodeCode).collect(Collectors.toList());
-        List<EmsWorkflowNodeRecipientPO> recipientPOList = workflowNodeRecipientService.getByWorkflowNodeList(nodeCodeList);
-        Map<String, List<EmsWorkflowNodeRecipientPO>> nodeRecipientMap = recipientPOList.stream().collect(Collectors.groupingBy(EmsWorkflowNodeRecipientPO::getWorkflowNodeCode));
+        List<WorkflowNodePO> workflowNodePOList = workflowNodeService.getByWorkflowCode(workflowPO.getWorkflowCode());
+        List<String> nodeCodeList = workflowNodePOList.stream().map(WorkflowNodePO::getWorkflowNodeCode).collect(Collectors.toList());
+        List<WorkflowNodeRecipientPO> recipientPOList = workflowNodeRecipientService.getByWorkflowNodeList(nodeCodeList);
+        Map<String, List<WorkflowNodeRecipientPO>> nodeRecipientMap = recipientPOList.stream().collect(Collectors.groupingBy(WorkflowNodeRecipientPO::getWorkflowNodeCode));
         List<WorkflowConditionGroupPO> nodeGroupPoList = workflowConditionGroupService.getTopGroupsByNodeCodeList(nodeCodeList);
         Map<String, WorkflowConditionGroupPO> nodeGroupMap = nodeGroupPoList.stream().collect(Collectors.toMap(WorkflowConditionGroupPO::getNodeCode, v -> v, (v1, v2) -> v1));
-        List<EmsWorkflowInstanceNodeHierarchyPO> instanceNodeHierarchyPOList = new ArrayList<>();
-        List<EmsWorkflowInstanceNodePO> instanceNodePOList = new ArrayList<>();
+        List<WorkflowInstanceNodeHierarchyPO> instanceNodeHierarchyPOList = new ArrayList<>();
+        List<WorkflowInstanceNodePO> instanceNodePOList = new ArrayList<>();
         List<String> hierarchyCodeList = sequenceGenerator.getBatchIncreaseSeq(SequenceEnum.WORKFLOW_INSTANCE_NODE_HIERARCHY, recipientPOList.size());
         Iterator<String> hierarchyCodeIterator = hierarchyCodeList.iterator();
         //实际运行时的节点路径
-        List<EmsWorkflowNodePO> runtimeWorkflowNodePOList = new java.util.ArrayList<>();
+        List<WorkflowNodePO> runtimeWorkflowNodePOList = new java.util.ArrayList<>();
         //节点严格按序列号排序
-        workflowNodePOList.sort(Comparator.comparingInt(EmsWorkflowNodePO::getSerialNum));
+        workflowNodePOList.sort(Comparator.comparingInt(WorkflowNodePO::getSerialNum));
         //执行节点条件判断确定最终审批路径
         workflowNodePOList.forEach(workflowNodePO -> {
             if (!nodeGroupMap.containsKey(workflowNodePO.getWorkflowNodeCode())) {
@@ -78,9 +74,9 @@ public class SerialWorkflowEngine extends AbstractWorkflowEngine {
                 runtimeWorkflowNodePOList.add(workflowNodePO);
             }
         });
-        for (EmsWorkflowNodePO workflowNodePO : runtimeWorkflowNodePOList) {
+        for (WorkflowNodePO workflowNodePO : runtimeWorkflowNodePOList) {
             log.info("生成审批实例节点：{}", workflowNodePO.getWorkflowNodeCode());
-            EmsWorkflowInstanceNodePO instanceNodePO = new EmsWorkflowInstanceNodePO();
+            WorkflowInstanceNodePO instanceNodePO = new WorkflowInstanceNodePO();
             instanceNodePO.setWorkflowInstanceCode(workflowInstanceCode);
             instanceNodePO.setWorkflowNodeCode(workflowNodePO.getWorkflowNodeCode());
             instanceNodePO.setNodeStatus(WorkflowStatusEnum.PENDING.getCode());
@@ -88,15 +84,15 @@ public class SerialWorkflowEngine extends AbstractWorkflowEngine {
             instanceNodePO.setNodeType(workflowNodePO.getNodeType());
             instanceNodePO.setApprovalMethod(workflowNodePO.getApprovalMethod());
             instanceNodePOList.add(instanceNodePO);
-            List<EmsWorkflowNodeRecipientPO> nodeRecipientPOList = nodeRecipientMap.get(workflowNodePO.getWorkflowNodeCode());
+            List<WorkflowNodeRecipientPO> nodeRecipientPOList = nodeRecipientMap.get(workflowNodePO.getWorkflowNodeCode());
             if (ObjectUtil.isEmpty(nodeRecipientPOList)) {
                 log.info("未找到审批节点接收者:workflowInstanceCode={},workflowNodeDTO={}", workflowInstanceCode, workflowNodePO);
                 continue;
             }
             Set<String> nodeApprovalUsers = new HashSet<>();
-            for (EmsWorkflowNodeRecipientPO nodeRecipientPO : nodeRecipientPOList) {
+            for (WorkflowNodeRecipientPO nodeRecipientPO : nodeRecipientPOList) {
                 log.info("生成审批实例节点审批层次，{}", workflowNodePO.getWorkflowNodeCode());
-                EmsWorkflowInstanceNodeHierarchyPO instanceNodeHierarchyPO = new EmsWorkflowInstanceNodeHierarchyPO();
+                WorkflowInstanceNodeHierarchyPO instanceNodeHierarchyPO = new WorkflowInstanceNodeHierarchyPO();
                 if (hierarchyCodeIterator.hasNext()) {
                     instanceNodeHierarchyPO.setHierarchyCode(hierarchyCodeIterator.next());
                 }
@@ -115,14 +111,14 @@ public class SerialWorkflowEngine extends AbstractWorkflowEngine {
 
 
     @Override
-    public WorkflowNodeDTO getInstanceNextNode(EmsWorkflowInstancePO instancePO, String workflowNodeCode) {
+    public WorkflowNodeDTO getInstanceNextNode(WorkflowInstancePO instancePO, String workflowNodeCode) {
         log.info("获取下一节点:workflowInstanceCode={},workflowNodeCode={}", instancePO.getWorkflowInstanceCode(), workflowNodeCode);
         List<WorkflowNodeDTO> workflowNodeDTOS = getSnapshotNodes(instancePO);
         //取节点列表中节点中当前节点之后的最小节点
         return workflowNodeDTOS.stream().filter(node -> node.getSerialNum() > instancePO.getCurrentSerialNum()).min(Comparator.comparing(WorkflowNodeDTO::getSerialNum)).orElse(null);
     }
     @Override
-    public WorkflowNodeDTO getInstanceEndNode(EmsWorkflowInstancePO instancePO) {
+    public WorkflowNodeDTO getInstanceEndNode(WorkflowInstancePO instancePO) {
         log.info("获取结束节点:workflowInstanceCode={}", instancePO.getWorkflowInstanceCode());
         List<WorkflowNodeDTO> workflowNodeDTOS = getSnapshotNodes(instancePO);
         //取节点列表中节点中的结束类型节点
@@ -130,14 +126,14 @@ public class SerialWorkflowEngine extends AbstractWorkflowEngine {
     }
 
     @Override
-    public WorkflowNodeDTO getInstanceCurrentNode(EmsWorkflowInstancePO instancePO) {
+    public WorkflowNodeDTO getInstanceCurrentNode(WorkflowInstancePO instancePO) {
         log.info("获取当前审批节点:workflowInstanceCode={}", instancePO.getWorkflowInstanceCode());
         List<WorkflowNodeDTO> workflowNodeDTOS = getSnapshotNodes(instancePO);
         return workflowNodeDTOS.stream().filter(node -> node.getSerialNum().equals(instancePO.getCurrentSerialNum())).findFirst().orElse(null);
     }
 
     @Override
-    public WorkflowNodeDTO getInstanceFirstNode(EmsWorkflowInstancePO instancePO) {
+    public WorkflowNodeDTO getInstanceFirstNode(WorkflowInstancePO instancePO) {
         log.info("获取当前审批节点:workflowInstanceCode={}", instancePO.getWorkflowInstanceCode());
         List<WorkflowNodeDTO> workflowNodeDTOS = getSnapshotNodes(instancePO);
         return workflowNodeDTOS.stream().filter(node -> node.getNodeType().equals(WorkflowNodeTypeEnum.START.getCode())).findFirst().orElse(null);

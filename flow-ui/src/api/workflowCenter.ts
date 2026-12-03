@@ -58,7 +58,6 @@ export async function approveWorkflow(params: { workflowInstanceCode: string; re
 /** 提交审批流程 */
 export async function submitWorkflow(params: {
   workflowCode?: string
-  companyCode: string
   submitUserCode: string
   businessCode: string
   businessType: string

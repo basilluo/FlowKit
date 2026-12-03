@@ -122,6 +122,7 @@ export interface WorkflowTemplateListVO {
 export interface WorkflowTemplateDetailVO {
   workflowCode: string
   workflowName: string
+    engineType: number
   isDefault: boolean
   status: number
   description: string
@@ -129,7 +130,6 @@ export interface WorkflowTemplateDetailVO {
   gmtCreate: string
   gmtModified: string
   nodeList: WorkflowNodeVO[]
-  distributeList: WorkflowDistributeVO[]
 }
 
 // ====== 节点 VO ======
@@ -160,22 +160,15 @@ export interface WorkflowNodeRecipientParamVO {
   paramValueDesc: string
 }
 
-// ====== 分配规则 VO ======
-
-export interface WorkflowDistributeVO {
-  businessType: string
-  organizationCode: string
-}
-
 // ====== 新增请求 DO ======
 
 export interface WorkflowTemplateAddDO {
   workflowName: string
+    engineType: number
   isDefault: boolean
   status: number
   description?: string
   nodeList: WorkflowNodeAddDO[]
-  distributeList?: WorkflowDistributeAddDO[]
 }
 
 export interface WorkflowNodeAddDO {
@@ -192,13 +185,6 @@ export interface WorkflowNodeRecipientAddDO {
   approvalRuleType: string
   paramType?: number
   paramValueList?: string[]
-}
-
-export interface WorkflowDistributeAddDO {
-  businessType: string
-  workflowCode: string
-  organizationCode: string
-  isEnabled?: boolean
 }
 
 // ====== 编辑请求 DO ======

@@ -1,8 +1,8 @@
 package com.basil.flow.core;
 
 import com.basil.flow.model.WorkflowNodeDTO;
-import com.basil.flow.model.po.EmsWorkflowInstancePO;
-import com.basil.flow.model.po.EmsWorkflowPO;
+import com.basil.flow.model.po.WorkflowInstancePO;
+import com.basil.flow.model.po.WorkflowPO;
 
 /**
  * @Author luole
@@ -18,7 +18,7 @@ public interface WorkflowEngine {
      * @param businessSnapshot 业务快照
      * @return 审批流程实例编码
      */
-    String createWorkflowInstance(EmsWorkflowPO workflowPO, String associationCode, String submitter, String businessCode, String businessType, String businessSnapshot);
+    String createWorkflowInstance(WorkflowPO workflowPO, String associationCode, String submitter, String businessCode, String businessType, String businessSnapshot);
 
     /**
      * 开始审批流程
@@ -107,21 +107,21 @@ public interface WorkflowEngine {
      * @param workflowNodeCode 当前节点code
      * @return 下一个节点信息
      */
-    WorkflowNodeDTO getInstanceNextNode(EmsWorkflowInstancePO instancePO, String workflowNodeCode);
+    WorkflowNodeDTO getInstanceNextNode(WorkflowInstancePO instancePO, String workflowNodeCode);
     /**
      * 获取工作流实例结束节点
      *
      * @param instancePO 工作流实例
      * @return 结束节点信息
      */
-    WorkflowNodeDTO getInstanceEndNode(EmsWorkflowInstancePO instancePO);
+    WorkflowNodeDTO getInstanceEndNode(WorkflowInstancePO instancePO);
     /**
      * 获取工作流实例下一个节点
      *
      * @param instancePO 工作流实例
      * @return 当前节点信息
      */
-    WorkflowNodeDTO getInstanceCurrentNode(EmsWorkflowInstancePO instancePO);
+    WorkflowNodeDTO getInstanceCurrentNode(WorkflowInstancePO instancePO);
 
     /**
      * 获取工作流实例第一个节点
@@ -129,5 +129,5 @@ public interface WorkflowEngine {
      * @param instancePO 工作流实例
      * @return 第一个节点信息
      */
-    WorkflowNodeDTO getInstanceFirstNode(EmsWorkflowInstancePO instancePO);
+    WorkflowNodeDTO getInstanceFirstNode(WorkflowInstancePO instancePO);
 }

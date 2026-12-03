@@ -2,8 +2,8 @@ package com.basil.flow.core;
 
 import com.basil.flow.core.util.ConditionEvaluator;
 import com.basil.flow.core.util.GraphPathResolver;
-import com.basil.flow.model.po.EmsWorkflowNodePO;
-import com.basil.flow.model.po.EmsWorkflowTransitionPO;
+import com.basil.flow.model.po.WorkflowNodePO;
+import com.basil.flow.model.po.WorkflowTransitionPO;
 import com.basil.flow.model.po.WorkflowConditionGroupPO;
 import com.basil.flow.model.po.WorkflowNodeBranchPO;
 import org.junit.jupiter.api.Test;
@@ -32,23 +32,23 @@ class GraphPathResolverTest {
 
     // ==================== 辅助构造方法 ====================
 
-    private static EmsWorkflowNodePO node(String code, int nodeType, int serialNum) {
-        EmsWorkflowNodePO n = new EmsWorkflowNodePO();
+    private static WorkflowNodePO node(String code, int nodeType, int serialNum) {
+        WorkflowNodePO n = new WorkflowNodePO();
         n.setWorkflowNodeCode(code);
         n.setNodeType(nodeType);
         n.setSerialNum(serialNum);
         return n;
     }
 
-    private static EmsWorkflowTransitionPO edge(String from, String to, Integer priority) {
-        EmsWorkflowTransitionPO t = new EmsWorkflowTransitionPO();
+    private static WorkflowTransitionPO edge(String from, String to, Integer priority) {
+        WorkflowTransitionPO t = new WorkflowTransitionPO();
         t.setFromNodeCode(from);
         t.setToNodeCode(to);
         t.setPriority(priority);
         return t;
     }
 
-    private static EmsWorkflowTransitionPO edge(String from, String to) {
+    private static WorkflowTransitionPO edge(String from, String to) {
         return edge(from, to, 0);
     }
 
@@ -77,8 +77,8 @@ class GraphPathResolverTest {
         return new ArrayList<>(Arrays.asList(items));
     }
 
-    private static List<String> codes(List<EmsWorkflowNodePO> path) {
-        return path.stream().map(EmsWorkflowNodePO::getWorkflowNodeCode).collect(Collectors.toList());
+    private static List<String> codes(List<WorkflowNodePO> path) {
+        return path.stream().map(WorkflowNodePO::getWorkflowNodeCode).collect(Collectors.toList());
     }
 
     /**
@@ -109,12 +109,12 @@ class GraphPathResolverTest {
 
     @Test
     void resolvePath_ifConditionTrue_shouldTakeIfBranch() {
-        List<EmsWorkflowNodePO> nodes = list(
+        List<WorkflowNodePO> nodes = list(
                 node("START", 3, 1), node("APPROVAL", 0, 2),
                 node("LOGIC", 2, 3), node("AUTO_PASS", 0, 4),
                 node("GM", 0, 5), node("END", 4, 6)
         );
-        List<EmsWorkflowTransitionPO> transitions = list(
+        List<WorkflowTransitionPO> transitions = list(
                 edge("START", "APPROVAL"),
                 edge("APPROVAL", "LOGIC"),
                 edge("AUTO_PASS", "END"),
@@ -136,7 +136,7 @@ class GraphPathResolverTest {
         ConditionEvaluator.ConditionContext context = new ConditionEvaluator.ConditionContext();
         context.setBusinessSnapshot("{\"amount\":3000}");
 
-        List<EmsWorkflowNodePO> path = GraphPathResolver.resolvePath(
+        List<WorkflowNodePO> path = GraphPathResolver.resolvePath(
                 nodes, transitions, nodeBranchMap, conditionGroupMap, evaluator, context);
 
         assertEquals(list("START", "APPROVAL", "AUTO_PASS", "END"), codes(path));
@@ -144,12 +144,12 @@ class GraphPathResolverTest {
 
     @Test
     void resolvePath_ifConditionFalse_shouldTakeElseBranch() {
-        List<EmsWorkflowNodePO> nodes = list(
+        List<WorkflowNodePO> nodes = list(
                 node("START", 3, 1), node("APPROVAL", 0, 2),
                 node("LOGIC", 2, 3), node("AUTO_PASS", 0, 4),
                 node("GM", 0, 5), node("END", 4, 6)
         );
-        List<EmsWorkflowTransitionPO> transitions = list(
+        List<WorkflowTransitionPO> transitions = list(
                 edge("START", "APPROVAL"),
                 edge("APPROVAL", "LOGIC"),
                 edge("AUTO_PASS", "END"),
@@ -171,7 +171,7 @@ class GraphPathResolverTest {
         ConditionEvaluator.ConditionContext context = new ConditionEvaluator.ConditionContext();
         context.setBusinessSnapshot("{\"amount\":10000}");
 
-        List<EmsWorkflowNodePO> path = GraphPathResolver.resolvePath(
+        List<WorkflowNodePO> path = GraphPathResolver.resolvePath(
                 nodes, transitions, nodeBranchMap, conditionGroupMap, evaluator, context);
 
         assertEquals(list("START", "APPROVAL", "GM", "END"), codes(path));
@@ -179,12 +179,12 @@ class GraphPathResolverTest {
 
     @Test
     void resolvePath_multipleElif_shouldEvaluateInOrder() {
-        List<EmsWorkflowNodePO> nodes = list(
+        List<WorkflowNodePO> nodes = list(
                 node("START", 3, 1), node("LOGIC", 2, 2),
                 node("BRANCH_A", 0, 3), node("BRANCH_B", 0, 4),
                 node("BRANCH_C", 0, 5), node("END", 4, 6)
         );
-        List<EmsWorkflowTransitionPO> transitions = list(
+        List<WorkflowTransitionPO> transitions = list(
                 edge("START", "LOGIC"),
                 edge("BRANCH_A", "END"),
                 edge("BRANCH_B", "END"),
@@ -209,7 +209,7 @@ class GraphPathResolverTest {
         ConditionEvaluator evaluator = mockConditionEvaluator("{}");
         ConditionEvaluator.ConditionContext context = new ConditionEvaluator.ConditionContext();
 
-        List<EmsWorkflowNodePO> path = GraphPathResolver.resolvePath(
+        List<WorkflowNodePO> path = GraphPathResolver.resolvePath(
                 nodes, transitions, nodeBranchMap, conditionGroupMap, evaluator, context);
 
         // 应该走 elif_1 (BRANCH_B)，因为 cond1 为 false，cond2 为 true
@@ -218,11 +218,11 @@ class GraphPathResolverTest {
 
     @Test
     void resolvePath_noMatchingCondition_shouldUseElseBranch() {
-        List<EmsWorkflowNodePO> nodes = list(
+        List<WorkflowNodePO> nodes = list(
                 node("START", 3, 1), node("LOGIC", 2, 2),
                 node("SPECIAL", 0, 3), node("DEFAULT", 0, 4), node("END", 4, 5)
         );
-        List<EmsWorkflowTransitionPO> transitions = list(
+        List<WorkflowTransitionPO> transitions = list(
                 edge("START", "LOGIC"),
                 edge("SPECIAL", "END"),
                 edge("DEFAULT", "END")
@@ -242,7 +242,7 @@ class GraphPathResolverTest {
         ConditionEvaluator evaluator = mockConditionEvaluator("{}");
         ConditionEvaluator.ConditionContext context = new ConditionEvaluator.ConditionContext();
 
-        List<EmsWorkflowNodePO> path = GraphPathResolver.resolvePath(
+        List<WorkflowNodePO> path = GraphPathResolver.resolvePath(
                 nodes, transitions, nodeBranchMap, conditionGroupMap, evaluator, context);
 
         assertEquals(list("START", "DEFAULT", "END"), codes(path));
@@ -250,11 +250,11 @@ class GraphPathResolverTest {
 
     @Test
     void resolvePath_logicNodeWithoutBranches_shouldUseDefaultTransition() {
-        List<EmsWorkflowNodePO> nodes = list(
+        List<WorkflowNodePO> nodes = list(
                 node("START", 3, 1), node("LOGIC", 2, 2),
                 node("NEXT", 0, 3), node("END", 4, 4)
         );
-        List<EmsWorkflowTransitionPO> transitions = list(
+        List<WorkflowTransitionPO> transitions = list(
                 edge("START", "LOGIC"),
                 edge("LOGIC", "NEXT"),  // 默认出边
                 edge("NEXT", "END")
@@ -267,7 +267,7 @@ class GraphPathResolverTest {
         ConditionEvaluator evaluator = mockConditionEvaluator("{}");
         ConditionEvaluator.ConditionContext context = new ConditionEvaluator.ConditionContext();
 
-        List<EmsWorkflowNodePO> path = GraphPathResolver.resolvePath(
+        List<WorkflowNodePO> path = GraphPathResolver.resolvePath(
                 nodes, transitions, nodeBranchMap, conditionGroupMap, evaluator, context);
 
         assertEquals(list("START", "NEXT", "END"), codes(path));
@@ -277,11 +277,11 @@ class GraphPathResolverTest {
 
     @Test
     void getOrderedOutgoing_shouldSortByPriorityAscending() {
-        EmsWorkflowTransitionPO t1 = edge("A", "C", 3);
-        EmsWorkflowTransitionPO t2 = edge("A", "B", 1);
-        EmsWorkflowTransitionPO t3 = edge("A", "D", 2);
+        WorkflowTransitionPO t1 = edge("A", "C", 3);
+        WorkflowTransitionPO t2 = edge("A", "B", 1);
+        WorkflowTransitionPO t3 = edge("A", "D", 2);
 
-        List<EmsWorkflowTransitionPO> sorted = GraphPathResolver.getOrderedOutgoing(list(t1, t2, t3), "A");
+        List<WorkflowTransitionPO> sorted = GraphPathResolver.getOrderedOutgoing(list(t1, t2, t3), "A");
 
         assertEquals(3, sorted.size());
         assertEquals("B", sorted.get(0).getToNodeCode());
@@ -291,10 +291,10 @@ class GraphPathResolverTest {
 
     @Test
     void getOrderedOutgoing_withNullPriority_shouldTreatAsZero() {
-        EmsWorkflowTransitionPO t1 = edge("A", "B", null);
-        EmsWorkflowTransitionPO t2 = edge("A", "C", 5);
+        WorkflowTransitionPO t1 = edge("A", "B", null);
+        WorkflowTransitionPO t2 = edge("A", "C", 5);
 
-        List<EmsWorkflowTransitionPO> sorted = GraphPathResolver.getOrderedOutgoing(list(t1, t2), "A");
+        List<WorkflowTransitionPO> sorted = GraphPathResolver.getOrderedOutgoing(list(t1, t2), "A");
 
         assertEquals("B", sorted.get(0).getToNodeCode());
         assertEquals("C", sorted.get(1).getToNodeCode());
@@ -304,9 +304,9 @@ class GraphPathResolverTest {
 
     @Test
     void resolvePath_noStartNode_shouldReturnEmpty() {
-        List<EmsWorkflowNodePO> path = GraphPathResolver.resolvePath(
+        List<WorkflowNodePO> path = GraphPathResolver.resolvePath(
                 list(node("A", 0, 1)),
-                Collections.<EmsWorkflowTransitionPO>emptyList(),
+                Collections.<WorkflowTransitionPO>emptyList(),
                 Collections.<String, List<WorkflowNodeBranchPO>>emptyMap(),
                 Collections.<String, WorkflowConditionGroupPO>emptyMap(),
                 mockConditionEvaluator("{}"),
@@ -317,9 +317,9 @@ class GraphPathResolverTest {
 
     @Test
     void resolvePath_noOutgoingFromStart_shouldReturnJustStart() {
-        List<EmsWorkflowNodePO> path = GraphPathResolver.resolvePath(
+        List<WorkflowNodePO> path = GraphPathResolver.resolvePath(
                 list(node("START", 3, 1)),
-                Collections.<EmsWorkflowTransitionPO>emptyList(),
+                Collections.<WorkflowTransitionPO>emptyList(),
                 Collections.<String, List<WorkflowNodeBranchPO>>emptyMap(),
                 Collections.<String, WorkflowConditionGroupPO>emptyMap(),
                 mockConditionEvaluator("{}"),
@@ -330,12 +330,12 @@ class GraphPathResolverTest {
 
     @Test
     void resolvePath_consecutiveLogicNodes_shouldResolveAll() {
-        List<EmsWorkflowNodePO> nodes = list(
+        List<WorkflowNodePO> nodes = list(
                 node("START", 3, 1), node("LOGIC1", 2, 2),
                 node("LOGIC2", 2, 3), node("FINAL", 0, 4),
                 node("OTHER", 0, 5), node("END", 4, 6)
         );
-        List<EmsWorkflowTransitionPO> transitions = list(
+        List<WorkflowTransitionPO> transitions = list(
                 edge("START", "LOGIC1"),
                 edge("LOGIC1", "LOGIC2"),
                 edge("FINAL", "END"),
@@ -361,7 +361,7 @@ class GraphPathResolverTest {
         ConditionEvaluator evaluator = mockConditionEvaluator("{}");
         ConditionEvaluator.ConditionContext context = new ConditionEvaluator.ConditionContext();
 
-        List<EmsWorkflowNodePO> path = GraphPathResolver.resolvePath(
+        List<WorkflowNodePO> path = GraphPathResolver.resolvePath(
                 nodes, transitions, nodeBranchMap, conditionGroupMap, evaluator, context);
 
         assertEquals(list("START", "FINAL", "END"), codes(path));
@@ -369,7 +369,7 @@ class GraphPathResolverTest {
 
     @Test
     void getOrderedOutgoing_shouldReturnEmptyForUnknownNode() {
-        List<EmsWorkflowTransitionPO> result = GraphPathResolver.getOrderedOutgoing(
+        List<WorkflowTransitionPO> result = GraphPathResolver.getOrderedOutgoing(
                 list(edge("A", "B")), "UNKNOWN");
         assertTrue(result.isEmpty());
     }

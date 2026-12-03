@@ -18,16 +18,8 @@ import com.basil.flow.common.enums.WorkflowNodeTypeEnum;
 import com.basil.flow.model.dataObject.workflow.*;
 import com.basil.flow.model.po.*;
 import com.basil.flow.model.vo.workflow.*;
-import com.basil.flow.service.workflow.*;
-import com.basil.flow.common.enums.*;
+import com.basil.flow.service.*;
 import com.basil.flow.core.approvalRule.ApprovalRuleRegistry;
-import com.basil.flow.model.dataObject.workflow.*;
-import com.basil.flow.model.po.*;
-import com.basil.flow.model.vo.workflow.*;
-import com.basil.flow.service.WorkflowConditionGroupService;
-import com.basil.flow.service.WorkflowConditionItemService;
-import com.basil.flow.service.WorkflowNodeBranchService;
-import com.basil.flow.service.workflow.*;
 import com.basil.flow.common.permission.User;
 import com.basil.flow.common.redis.RedisDistributedLock;
 import com.basil.flow.common.redis.SequenceGenerator;
@@ -49,15 +41,13 @@ import java.util.stream.Collectors;
 public class FlowManagerAppManager {
 
     @Resource
-    private EmsWorkflowService workflowService;
+    private WorkflowService workflowService;
     @Resource
-    private EmsWorkflowNodeService workflowNodeService;
+    private WorkflowNodeService workflowNodeService;
     @Resource
-    private EmsWorkflowNodeRecipientService workflowNodeRecipientService;
+    private WorkflowNodeRecipientService workflowNodeRecipientService;
     @Resource
-    private EmsWorkflowDistributeService workflowDistributeService;
-    @Resource
-    private EmsWorkflowInstanceService workflowInstanceService;
+    private WorkflowInstanceService workflowInstanceService;
     @Resource
     private SequenceGenerator sequenceGenerator;
     @Resource
@@ -67,7 +57,7 @@ public class FlowManagerAppManager {
     @Resource
     private WorkflowNodeBranchService workflowNodeBranchService;
     @Resource
-    private EmsWorkflowTransitionService workflowTransitionService;
+    private WorkflowTransitionService workflowTransitionService;
 
 
     /**
@@ -80,7 +70,7 @@ public class FlowManagerAppManager {
         log.info("WorkflowManagerAppManager-add:addDO={},user={}", addDO, user);
 
         // 1. 校验流程名称唯一
-        EmsWorkflowPO existByName = workflowService.getByName(addDO.getWorkflowName());
+        WorkflowPO existByName = workflowService.getByName(addDO.getWorkflowName());
         BusinessAssert.isTrue(existByName == null, FlowErrorEnum.WORKFLOW_NAME_DUPLICATE);
 
         // 2. 若设为默认，自动取消其他默认流程
@@ -91,14 +81,11 @@ public class FlowManagerAppManager {
         // 3. 校验节点
         validateAddNodes(addDO.getNodeList());
 
-        // 4. 校验分配规则
-        validateDistributions(addDO.getDistributeList(), null);
-
         // 5. 生成流程编码
         String workflowCode = sequenceGenerator.getIncreaseSeq(SequenceEnum.WORKFLOW_CODE);
 
         // 6. 保存主表
-        EmsWorkflowPO workflowPO = BeanUtil.copyProperties(addDO, EmsWorkflowPO.class);
+        WorkflowPO workflowPO = BeanUtil.copyProperties(addDO, WorkflowPO.class);
         workflowPO.setWorkflowCode(workflowCode);
         workflowPO.setCreator(user.getUserCode());
         workflowService.save(workflowPO);
@@ -121,11 +108,11 @@ public class FlowManagerAppManager {
         log.info("WorkflowManagerAppManager-edit:editDO={},user={}", editDO, user);
 
         // 1. 校验模板存在
-        EmsWorkflowPO existWorkflow = workflowService.getByWorkflowCode(editDO.getWorkflowCode());
+        WorkflowPO existWorkflow = workflowService.getByWorkflowCode(editDO.getWorkflowCode());
         BusinessAssert.notNull(existWorkflow, FlowErrorEnum.WORKFLOW_NOT_EXIST);
 
         // 2. 校验名称唯一（排除自身）
-        EmsWorkflowPO existByName = workflowService.getByNameExcludingCode(editDO.getWorkflowName(), editDO.getWorkflowCode());
+        WorkflowPO existByName = workflowService.getByNameExcludingCode(editDO.getWorkflowName(), editDO.getWorkflowCode());
         BusinessAssert.isTrue(existByName == null, FlowErrorEnum.WORKFLOW_NAME_DUPLICATE);
 
         // 3. 若设为默认，自动取消其他默认流程
@@ -176,25 +163,25 @@ public class FlowManagerAppManager {
         log.info("WorkflowManagerAppManager-detail:detailDO={}", detailDO);
 
         // 1. 查询主表
-        EmsWorkflowPO workflowPO = workflowService.getByWorkflowCode(detailDO.getWorkflowCode());
+        WorkflowPO workflowPO = workflowService.getByWorkflowCode(detailDO.getWorkflowCode());
         BusinessAssert.notNull(workflowPO, FlowErrorEnum.WORKFLOW_NOT_EXIST);
 
         WorkflowTemplateDetailVO detailVO = BeanUtil.copyProperties(workflowPO, WorkflowTemplateDetailVO.class);
 
         // 2. 查询节点（按序号排序）
-        List<EmsWorkflowNodePO> nodePOList = workflowNodeService.getByWorkflowCode(detailDO.getWorkflowCode());
-        nodePOList.sort(Comparator.comparingInt(EmsWorkflowNodePO::getSerialNum));
+        List<WorkflowNodePO> nodePOList = workflowNodeService.getByWorkflowCode(detailDO.getWorkflowCode());
+        nodePOList.sort(Comparator.comparingInt(WorkflowNodePO::getSerialNum));
 
         if (ObjectUtil.isNotEmpty(nodePOList)) {
             // 3. 查询所有接收者规则
             List<String> nodeCodes = nodePOList.stream()
-                    .map(EmsWorkflowNodePO::getWorkflowNodeCode)
+                    .map(WorkflowNodePO::getWorkflowNodeCode)
                     .collect(Collectors.toList());
-            List<EmsWorkflowNodeRecipientPO> recipientPOList = workflowNodeRecipientService.getByWorkflowNodeList(nodeCodes);
+            List<WorkflowNodeRecipientPO> recipientPOList = workflowNodeRecipientService.getByWorkflowNodeList(nodeCodes);
             // 3.1. 按接受者类型或者参数值描述
             List<String> accountCodes = recipientPOList.stream()
                     .filter(recipientPO -> Objects.equals(NumberConstants.ZERO, recipientPO.getParamType()))
-                    .map(EmsWorkflowNodeRecipientPO::getParamValue)
+                    .map(WorkflowNodeRecipientPO::getParamValue)
                     .flatMap(val -> Arrays.stream(val.split(",")))
                     .map(String::trim)
                     .filter(StrUtil::isNotBlank)
@@ -204,8 +191,8 @@ public class FlowManagerAppManager {
             List<AccountDTO> accountList = accountQueryService.listAccountsByCodes(accountCodes);
             Map<String, String> accountNameMap = accountList.stream()
                     .collect(Collectors.toMap(AccountDTO::getAccountCode, AccountDTO::getEmployeeName));
-            Map<String, List<EmsWorkflowNodeRecipientPO>> recipientMap = recipientPOList.stream()
-                    .collect(Collectors.groupingBy(EmsWorkflowNodeRecipientPO::getWorkflowNodeCode));
+            Map<String, List<WorkflowNodeRecipientPO>> recipientMap = recipientPOList.stream()
+                    .collect(Collectors.groupingBy(WorkflowNodeRecipientPO::getWorkflowNodeCode));
 
             // 3.2 查询所有条件组和条件项
             List<WorkflowConditionGroupPO> allConditionGroups = conditionGroupService.getTopGroupsByNodeCodeList(nodeCodes);
@@ -215,7 +202,7 @@ public class FlowManagerAppManager {
             // 4. 组装节点 VO
             List<WorkflowNodeVO> nodeVOList = nodePOList.stream().map(nodePO -> {
                 WorkflowNodeVO nodeVO = BeanUtil.copyProperties(nodePO, WorkflowNodeVO.class);
-                List<EmsWorkflowNodeRecipientPO> nodeRecipients = recipientMap.getOrDefault(nodePO.getWorkflowNodeCode(), Collections.emptyList());
+                List<WorkflowNodeRecipientPO> nodeRecipients = recipientMap.getOrDefault(nodePO.getWorkflowNodeCode(), Collections.emptyList());
                 List<WorkflowNodeRecipientVO> recipientVOList = nodeRecipients.stream()
                         .map(recipientPO -> {
                             WorkflowNodeRecipientVO recipientVO = BeanUtil.copyProperties(recipientPO, WorkflowNodeRecipientVO.class);
@@ -249,10 +236,6 @@ public class FlowManagerAppManager {
             detailVO.setNodeList(Collections.emptyList());
         }
 
-        // 5. 查询分配规则
-        //List<EmsWorkflowDistributePO> distributePOList = workflowDistributeService.getByWorkflowCode(detailDO.getWorkflowCode());
-        //detailVO.setDistributeList(BeanUtil.copyToList(distributePOList, WorkflowDistributeVO.class));
-
         return detailVO;
     }
 
@@ -262,27 +245,10 @@ public class FlowManagerAppManager {
     public PageModel<List<WorkflowTemplateListVO>> list(WorkflowTemplateListDO listDO) {
         log.info("WorkflowManagerAppManager-list:listDO={}", listDO);
 
-        // 如果有业务类型筛选，先查出对应的 workflowCode 列表
-        List<String> filteredWorkflowCodes = null;
-        if (StrUtil.isNotBlank(listDO.getBusinessType())) {
-            List<EmsWorkflowDistributePO> distributes = workflowDistributeService.getByBusinessType(listDO.getBusinessType());
-            if (ObjectUtil.isEmpty(distributes)) {
-                return PageModel.<List<WorkflowTemplateListVO>>builder()
-                        .list(Collections.emptyList())
-                        .totalCount(0L)
-                        .build();
-            }
-            filteredWorkflowCodes = distributes.stream()
-                    .map(EmsWorkflowDistributePO::getWorkflowCode)
-                    .distinct()
-                    .collect(Collectors.toList());
-        }
-
         // 分页查询
-        IPage<EmsWorkflowPO> page = workflowService.pageList(
+        IPage<WorkflowPO> page = workflowService.pageList(
                 listDO.getWorkflowName(),
                 listDO.getStatus(),
-                filteredWorkflowCodes,
                 listDO.getPageNo(),
                 listDO.getPageSize()
         );
@@ -307,7 +273,7 @@ public class FlowManagerAppManager {
         String workflowCode = deleteDO.getWorkflowCode();
 
         // 1. 校验模板存在
-        EmsWorkflowPO workflowPO = workflowService.getByWorkflowCode(workflowCode);
+        WorkflowPO workflowPO = workflowService.getByWorkflowCode(workflowCode);
         BusinessAssert.notNull(workflowPO, FlowErrorEnum.WORKFLOW_NOT_EXIST);
 
         // 2. 检查无活跃实例
@@ -315,10 +281,10 @@ public class FlowManagerAppManager {
         BusinessAssert.isTrue(activeCount == 0, FlowErrorEnum.WORKFLOW_HAS_RUNNING_INSTANCE);
 
         // 3. 获取所有节点
-        List<EmsWorkflowNodePO> nodes = workflowNodeService.getByWorkflowCode(workflowCode);
+        List<WorkflowNodePO> nodes = workflowNodeService.getByWorkflowCode(workflowCode);
         if (ObjectUtil.isNotEmpty(nodes)) {
             List<String> nodeCodes = nodes.stream()
-                    .map(EmsWorkflowNodePO::getWorkflowNodeCode)
+                    .map(WorkflowNodePO::getWorkflowNodeCode)
                     .collect(Collectors.toList());
 
             // 删除接收者规则
@@ -333,14 +299,11 @@ public class FlowManagerAppManager {
         }
 
         // 删除连线
-        workflowTransitionService.remove(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<EmsWorkflowTransitionPO>()
-                .eq(EmsWorkflowTransitionPO::getWorkflowCode, workflowCode));
+        workflowTransitionService.remove(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<WorkflowTransitionPO>()
+                .eq(WorkflowTransitionPO::getWorkflowCode, workflowCode));
 
         // 4. 软删除节点
         workflowNodeService.softDeleteByWorkflowCode(workflowCode);
-
-        // 5. 软删除分配规则
-        workflowDistributeService.softDeleteByWorkflowCode(workflowCode);
 
         // 6. 软删除主表
         workflowPO.setIsDeleted(true);
@@ -398,7 +361,7 @@ public class FlowManagerAppManager {
         log.info("WorkflowManagerAppManager-changeStatus:changeStatusDO={},user={}", changeStatusDO, user);
 
         // 1. 校验模板存在
-        EmsWorkflowPO workflowPO = workflowService.getByWorkflowCode(changeStatusDO.getWorkflowCode());
+        WorkflowPO workflowPO = workflowService.getByWorkflowCode(changeStatusDO.getWorkflowCode());
         BusinessAssert.notNull(workflowPO, FlowErrorEnum.WORKFLOW_NOT_EXIST);
 
         // 2. 无变化直接返回
@@ -432,16 +395,16 @@ public class FlowManagerAppManager {
         log.info("WorkflowManagerAppManager-copy:copyDO={},user={}", copyDO, user);
 
         // 1. 校验源流程存在
-        EmsWorkflowPO sourceWorkflow = workflowService.getByWorkflowCode(copyDO.getSourceWorkflowCode());
+        WorkflowPO sourceWorkflow = workflowService.getByWorkflowCode(copyDO.getSourceWorkflowCode());
         BusinessAssert.notNull(sourceWorkflow, FlowErrorEnum.WORKFLOW_NOT_EXIST);
 
         // 2. 校验新流程名称唯一
-        EmsWorkflowPO existByName = workflowService.getByName(copyDO.getNewWorkflowName());
+        WorkflowPO existByName = workflowService.getByName(copyDO.getNewWorkflowName());
         BusinessAssert.isTrue(existByName == null, FlowErrorEnum.WORKFLOW_NAME_DUPLICATE);
 
         // 3. 生成新流程编码，复制主表
         String newWorkflowCode = sequenceGenerator.getIncreaseSeq(SequenceEnum.WORKFLOW_CODE);
-        EmsWorkflowPO newWorkflow = new EmsWorkflowPO();
+        WorkflowPO newWorkflow = new WorkflowPO();
         newWorkflow.setWorkflowCode(newWorkflowCode);
         newWorkflow.setWorkflowName(copyDO.getNewWorkflowName());
         newWorkflow.setIsDefault(false);  // 复制的流程不设为默认
@@ -453,32 +416,32 @@ public class FlowManagerAppManager {
         workflowService.save(newWorkflow);
 
         // 4. 复制节点和接收者规则
-        List<EmsWorkflowNodePO> sourceNodes = workflowNodeService.getByWorkflowCode(copyDO.getSourceWorkflowCode());
+        List<WorkflowNodePO> sourceNodes = workflowNodeService.getByWorkflowCode(copyDO.getSourceWorkflowCode());
         List<String> sourceNodeCodes = sourceNodes.stream()
-                .map(EmsWorkflowNodePO::getWorkflowNodeCode)
+                .map(WorkflowNodePO::getWorkflowNodeCode)
                 .collect(Collectors.toList());
-        List<EmsWorkflowNodeRecipientPO> sourceRecipients = workflowNodeRecipientService.getByWorkflowNodeList(sourceNodeCodes);
-        Map<String, List<EmsWorkflowNodeRecipientPO>> sourceNodeRecipientMap = sourceRecipients.stream()
-                .collect(Collectors.groupingBy(EmsWorkflowNodeRecipientPO::getWorkflowNodeCode));
-        List<EmsWorkflowNodeRecipientPO> addNodeRecipientList = new ArrayList<>();
+        List<WorkflowNodeRecipientPO> sourceRecipients = workflowNodeRecipientService.getByWorkflowNodeList(sourceNodeCodes);
+        Map<String, List<WorkflowNodeRecipientPO>> sourceNodeRecipientMap = sourceRecipients.stream()
+                .collect(Collectors.groupingBy(WorkflowNodeRecipientPO::getWorkflowNodeCode));
+        List<WorkflowNodeRecipientPO> addNodeRecipientList = new ArrayList<>();
         // 旧节点编码 -> 新节点编码映射（用于图引擎复制分支和连线）
         Map<String, String> oldToNewNodeCodeMap = new HashMap<>();
 
         if (ObjectUtil.isNotEmpty(sourceNodes)) {
             // 按序号排序
-            sourceNodes.sort(Comparator.comparingInt(EmsWorkflowNodePO::getSerialNum));
+            sourceNodes.sort(Comparator.comparingInt(WorkflowNodePO::getSerialNum));
 
-            List<EmsWorkflowNodePO> newNodeList = new ArrayList<>();
+            List<WorkflowNodePO> newNodeList = new ArrayList<>();
             List<String> newNodeCodes = sequenceGenerator.getBatchIncreaseSeq(SequenceEnum.WORKFLOW_NODE_CODE, sourceNodes.size());
             for (int i = 0; i < sourceNodes.size(); i++) {
-                EmsWorkflowNodePO sourceNode = sourceNodes.get(i);
+                WorkflowNodePO sourceNode = sourceNodes.get(i);
                 String newNodeCode = newNodeCodes.get(i);
 
                 // 记录旧->新节点编码映射
                 oldToNewNodeCodeMap.put(sourceNode.getWorkflowNodeCode(), newNodeCode);
 
                 // 复制节点
-                EmsWorkflowNodePO newNode = new EmsWorkflowNodePO();
+                WorkflowNodePO newNode = new WorkflowNodePO();
                 newNode.setWorkflowNodeCode(newNodeCode);
                 newNode.setWorkflowCode(newWorkflowCode);
                 newNode.setWorkflowNodeName(sourceNode.getWorkflowNodeName());
@@ -491,12 +454,12 @@ public class FlowManagerAppManager {
                 newNodeList.add(newNode);
 
                 // 复制该节点的接收者规则
-                List<EmsWorkflowNodeRecipientPO> nodeRecipientPoList = sourceNodeRecipientMap.get(sourceNode.getWorkflowNodeCode());
+                List<WorkflowNodeRecipientPO> nodeRecipientPoList = sourceNodeRecipientMap.get(sourceNode.getWorkflowNodeCode());
                 if (ObjectUtil.isNotEmpty(nodeRecipientPoList)) {
                     List<String> newRecipientCodes = sequenceGenerator.getBatchIncreaseSeq(SequenceEnum.WORKFLOW_NODE_RECIPIENT_CODE, nodeRecipientPoList.size());
                     for (int j = 0; j < nodeRecipientPoList.size(); j++) {
-                        EmsWorkflowNodeRecipientPO sourceRecipient = nodeRecipientPoList.get(j);
-                        EmsWorkflowNodeRecipientPO newRecipient = new EmsWorkflowNodeRecipientPO();
+                        WorkflowNodeRecipientPO sourceRecipient = nodeRecipientPoList.get(j);
+                        WorkflowNodeRecipientPO newRecipient = new WorkflowNodeRecipientPO();
                         newRecipient.setWorkflowNodeRecipientCode(newRecipientCodes.get(j));
                         newRecipient.setWorkflowNodeCode(newNodeCode);
                         newRecipient.setApprovalRuleType(sourceRecipient.getApprovalRuleType());
@@ -576,11 +539,11 @@ public class FlowManagerAppManager {
             }
 
             // 5b. 复制连线（节点之间的连接）
-            List<EmsWorkflowTransitionPO> sourceTransitions = workflowTransitionService.getByWorkflowCode(copyDO.getSourceWorkflowCode());
+            List<WorkflowTransitionPO> sourceTransitions = workflowTransitionService.getByWorkflowCode(copyDO.getSourceWorkflowCode());
             if (ObjectUtil.isNotEmpty(sourceTransitions)) {
-                List<EmsWorkflowTransitionPO> newTransitions = new ArrayList<>();
-                for (EmsWorkflowTransitionPO sourceTransition : sourceTransitions) {
-                    EmsWorkflowTransitionPO newTransition = new EmsWorkflowTransitionPO();
+                List<WorkflowTransitionPO> newTransitions = new ArrayList<>();
+                for (WorkflowTransitionPO sourceTransition : sourceTransitions) {
+                    WorkflowTransitionPO newTransition = new WorkflowTransitionPO();
                     newTransition.setWorkflowCode(newWorkflowCode);
                     newTransition.setFromNodeCode(oldToNewNodeCodeMap.get(sourceTransition.getFromNodeCode()));
                     newTransition.setToNodeCode(oldToNewNodeCodeMap.get(sourceTransition.getToNodeCode()));
@@ -682,9 +645,9 @@ public class FlowManagerAppManager {
     private void updateNodesIncrementally(String workflowCode,
                                           List<WorkflowNodeEditDO> newNodeList,
                                           User user) {
-        List<EmsWorkflowNodePO> oldNodeList = workflowNodeService.getByWorkflowCode(workflowCode);
-        Map<String, EmsWorkflowNodePO> oldNodeMap = oldNodeList.stream()
-                .collect(Collectors.toMap(EmsWorkflowNodePO::getWorkflowNodeCode, n -> n));
+        List<WorkflowNodePO> oldNodeList = workflowNodeService.getByWorkflowCode(workflowCode);
+        Map<String, WorkflowNodePO> oldNodeMap = oldNodeList.stream()
+                .collect(Collectors.toMap(WorkflowNodePO::getWorkflowNodeCode, n -> n));
 
         // 新列表中涉及到的 nodeCode（用于识别"要删除的"）
         Set<String> newNodeCodes = newNodeList.stream()
@@ -693,16 +656,16 @@ public class FlowManagerAppManager {
                 .collect(Collectors.toSet());
 
         // 新增 / 更新
-        List<EmsWorkflowNodePO> addNodeList = new ArrayList<>();
-        List<EmsWorkflowNodePO> updateNodeList = new ArrayList<>();
-        List<EmsWorkflowNodeRecipientPO> addRecipientList = new ArrayList<>();
-        List<EmsWorkflowNodeRecipientPO> updateRecipientList = new ArrayList<>();
+        List<WorkflowNodePO> addNodeList = new ArrayList<>();
+        List<WorkflowNodePO> updateNodeList = new ArrayList<>();
+        List<WorkflowNodeRecipientPO> addRecipientList = new ArrayList<>();
+        List<WorkflowNodeRecipientPO> updateRecipientList = new ArrayList<>();
         for (WorkflowNodeEditDO editNode : newNodeList) {
             if (StrUtil.isBlank(editNode.getWorkflowNodeCode())
                     || !oldNodeMap.containsKey(editNode.getWorkflowNodeCode())) {
                 // —— 新增节点
                 String newNodeCode = sequenceGenerator.getIncreaseSeq(SequenceEnum.WORKFLOW_NODE_CODE);
-                EmsWorkflowNodePO nodePO = BeanUtil.copyProperties(editNode, EmsWorkflowNodePO.class);
+                WorkflowNodePO nodePO = BeanUtil.copyProperties(editNode, WorkflowNodePO.class);
                 nodePO.setWorkflowCode(workflowCode);
                 nodePO.setWorkflowNodeCode(newNodeCode);
                 nodePO.setCreator(user.getUserCode());
@@ -711,7 +674,7 @@ public class FlowManagerAppManager {
                 // 新增接收者规则
                 if (ObjectUtil.isNotEmpty(editNode.getRecipientList())) {
                     for (WorkflowNodeRecipientEditDO r : editNode.getRecipientList()) {
-                        EmsWorkflowNodeRecipientPO rPO = new EmsWorkflowNodeRecipientPO();
+                        WorkflowNodeRecipientPO rPO = new WorkflowNodeRecipientPO();
                         rPO.setWorkflowNodeRecipientCode(sequenceGenerator.getIncreaseSeq(SequenceEnum.WORKFLOW_NODE_RECIPIENT_CODE));
                         rPO.setWorkflowNodeCode(newNodeCode);
                         rPO.setApprovalRuleType(r.getApprovalRuleType());
@@ -731,7 +694,7 @@ public class FlowManagerAppManager {
                 }
             } else {
                 // —— 更新节点（仅当字段有变化）
-                EmsWorkflowNodePO oldNode = oldNodeMap.get(editNode.getWorkflowNodeCode());
+                WorkflowNodePO oldNode = oldNodeMap.get(editNode.getWorkflowNodeCode());
                 boolean nodeChanged = !Objects.equals(oldNode.getWorkflowNodeName(), editNode.getWorkflowNodeName())
                         || !Objects.equals(oldNode.getSerialNum(), editNode.getSerialNum())
                         || !Objects.equals(oldNode.getApprovalMethod(), editNode.getApprovalMethod())
@@ -769,7 +732,7 @@ public class FlowManagerAppManager {
         }
 
         // 删除：DB 中存在但新列表中不存在的节点
-        for (EmsWorkflowNodePO oldNode : oldNodeList) {
+        for (WorkflowNodePO oldNode : oldNodeList) {
             if (!newNodeCodes.contains(oldNode.getWorkflowNodeCode())) {
                 workflowNodeRecipientService.softDeleteByWorkflowNodeCode(oldNode.getWorkflowNodeCode());
                 // 删除条件组
@@ -791,19 +754,19 @@ public class FlowManagerAppManager {
                                               List<WorkflowNodeRecipientEditDO> newRecipientList,
                                               User user) {
         // 1. 查询该节点下所有未删除的接收者规则
-        List<EmsWorkflowNodeRecipientPO> oldRecipientList =
+        List<WorkflowNodeRecipientPO> oldRecipientList =
                 workflowNodeRecipientService.getByWorkflowNodeCode(workflowNodeCode);
 
         // 2. 按 workflowNodeRecipientCode 建立映射
-        Map<String, EmsWorkflowNodeRecipientPO> oldMap = oldRecipientList.stream()
+        Map<String, WorkflowNodeRecipientPO> oldMap = oldRecipientList.stream()
                 .filter(r -> StrUtil.isNotBlank(r.getWorkflowNodeRecipientCode()))
-                .collect(Collectors.toMap(EmsWorkflowNodeRecipientPO::getWorkflowNodeRecipientCode, r -> r));
+                .collect(Collectors.toMap(WorkflowNodeRecipientPO::getWorkflowNodeRecipientCode, r -> r));
 
         // 3. 收集新列表中存在的 workflowNodeRecipientCode（用于判断删除）
         Set<String> newCodes = new HashSet<>();
 
-        List<EmsWorkflowNodeRecipientPO> addRecipientList = new ArrayList<>();
-        List<EmsWorkflowNodeRecipientPO> updateRecipientList = new ArrayList<>();
+        List<WorkflowNodeRecipientPO> addRecipientList = new ArrayList<>();
+        List<WorkflowNodeRecipientPO> updateRecipientList = new ArrayList<>();
 
         // 4. 遍历新列表，判断新增或更新
         if (ObjectUtil.isNotEmpty(newRecipientList)) {
@@ -816,7 +779,7 @@ public class FlowManagerAppManager {
                         && oldMap.containsKey(editR.getWorkflowNodeRecipientCode())) {
                     // 更新：workflowNodeRecipientCode 有值且数据库存在
                     newCodes.add(editR.getWorkflowNodeRecipientCode());
-                    EmsWorkflowNodeRecipientPO oldR = oldMap.get(editR.getWorkflowNodeRecipientCode());
+                    WorkflowNodeRecipientPO oldR = oldMap.get(editR.getWorkflowNodeRecipientCode());
 
                     // 判断内容是否有变化
                     boolean contentChanged = !Objects.equals(oldR.getApprovalRuleType(), editR.getApprovalRuleType())
@@ -833,7 +796,7 @@ public class FlowManagerAppManager {
                     }
                 } else {
                     // 新增：workflowNodeRecipientCode 为空或数据库中不存在
-                    EmsWorkflowNodeRecipientPO rPO = new EmsWorkflowNodeRecipientPO();
+                    WorkflowNodeRecipientPO rPO = new WorkflowNodeRecipientPO();
                     rPO.setWorkflowNodeRecipientCode(sequenceGenerator.getIncreaseSeq(SequenceEnum.WORKFLOW_NODE_RECIPIENT_CODE));
                     rPO.setWorkflowNodeCode(workflowNodeCode);
                     rPO.setApprovalRuleType(editR.getApprovalRuleType());
@@ -846,7 +809,7 @@ public class FlowManagerAppManager {
         }
 
         // 5. 软删除：数据库中存在但新列表中不包含的记录
-        for (EmsWorkflowNodeRecipientPO oldR : oldRecipientList) {
+        for (WorkflowNodeRecipientPO oldR : oldRecipientList) {
             if (StrUtil.isNotBlank(oldR.getWorkflowNodeRecipientCode())
                     && !newCodes.contains(oldR.getWorkflowNodeRecipientCode())) {
                 oldR.setIsDeleted(true);
@@ -862,46 +825,6 @@ public class FlowManagerAppManager {
         }
         if (ObjectUtil.isNotEmpty(updateRecipientList)) {
             workflowNodeRecipientService.updateBatchById(updateRecipientList);
-        }
-    }
-
-    /**
-     * 增量更新分配规则
-     * <p>
-     * 分配规则无独立编码，使用业务键 (businessType + organizationCode) 识别：
-     * - 新列表有、DB 无 → 新增
-     * - 两边都有 → 跳过（分配规则只有这两个字段，存在即相同）
-     * - DB 有、新列表无 → 软删除
-     */
-    private void updateDistributionsIncrementally(String workflowCode,
-                                                  List<WorkflowDistributeAddDO> newDistributeList) {
-        List<EmsWorkflowDistributePO> oldDistributeList =
-                workflowDistributeService.getByWorkflowCode(workflowCode);
-        Map<String, EmsWorkflowDistributePO> oldMap = oldDistributeList.stream()
-                .collect(Collectors.toMap(
-                        d -> d.getBusinessType() + ":" + d.getOrganizationCode(),
-                        d -> d));
-
-        Set<String> newKeys = new HashSet<>();
-        if (ObjectUtil.isNotEmpty(newDistributeList)) {
-            for (WorkflowDistributeAddDO d : newDistributeList) {
-                String key = d.getBusinessType() + ":" + d.getOrganizationCode();
-                if (newKeys.add(key) && !oldMap.containsKey(key)) {
-                    // 新增
-                    EmsWorkflowDistributePO po = BeanUtil.copyProperties(d, EmsWorkflowDistributePO.class);
-                    po.setWorkflowCode(workflowCode);
-                    workflowDistributeService.save(po);
-                }
-            }
-        }
-
-        // 软删除：DB 中存在但新列表中不存在的分配规则
-        for (EmsWorkflowDistributePO old : oldDistributeList) {
-            String key = old.getBusinessType() + ":" + old.getOrganizationCode();
-            if (!newKeys.contains(key)) {
-                old.setIsDeleted(true);
-                workflowDistributeService.updateById(old);
-            }
         }
     }
 
@@ -995,39 +918,6 @@ public class FlowManagerAppManager {
         }*/
     }
 
-    /**
-     * 校验分配规则
-     *
-     * @param distributeList      分配规则列表
-     * @param excludeWorkflowCode 排除的流程编码（编辑时排除自身）
-     */
-    private void validateDistributions(List<WorkflowDistributeAddDO> distributeList, String excludeWorkflowCode) {
-        if (ObjectUtil.isEmpty(distributeList)) {
-            return;
-        }
-
-        // 校验列表内无重复的 (businessType, organizationCode)
-        Set<String> uniqueKeys = new HashSet<>();
-        for (WorkflowDistributeAddDO dist : distributeList) {
-            String key = dist.getBusinessType() + ":" + dist.getOrganizationCode();
-            BusinessAssert.isTrue(uniqueKeys.add(key), FlowErrorEnum.WORKFLOW_DISTRIBUTE_CONFLICT);
-        }
-
-        // 校验与已有分配规则不冲突
-        for (WorkflowDistributeAddDO dist : distributeList) {
-            EmsWorkflowDistributePO existing = workflowDistributeService.getByBusinessTypeAndOrgCode(
-                    dist.getBusinessType(), dist.getOrganizationCode());
-            if (existing != null) {
-                if (excludeWorkflowCode == null) {
-                    // 新增场景，有任何已存在的都冲突
-                    BusinessAssert.isTrue(false, FlowErrorEnum.WORKFLOW_DISTRIBUTE_CONFLICT);
-                } else if (!excludeWorkflowCode.equals(existing.getWorkflowCode())) {
-                    // 编辑场景，排除自身
-                    BusinessAssert.isTrue(false, FlowErrorEnum.WORKFLOW_DISTRIBUTE_CONFLICT);
-                }
-            }
-        }
-    }
 
     /**
      * 保存节点和接收者规则（新增场景）
@@ -1036,13 +926,13 @@ public class FlowManagerAppManager {
         if (ObjectUtil.isEmpty(nodeList)) {
             return;
         }
-        List<EmsWorkflowNodePO> addNodes = new ArrayList<>();
-        List<EmsWorkflowNodeRecipientPO> addRecipients = new ArrayList<>();
+        List<WorkflowNodePO> addNodes = new ArrayList<>();
+        List<WorkflowNodeRecipientPO> addRecipients = new ArrayList<>();
         List<String> workflowNodeCodes = sequenceGenerator.getBatchIncreaseSeq(SequenceEnum.WORKFLOW_NODE_CODE, nodeList.size());
         for (WorkflowNodeAddDO nodeAddDO : nodeList) {
             String workflowNodeCode = workflowNodeCodes.get(nodeList.indexOf(nodeAddDO));
 
-            EmsWorkflowNodePO nodePO = BeanUtil.copyProperties(nodeAddDO, EmsWorkflowNodePO.class);
+            WorkflowNodePO nodePO = BeanUtil.copyProperties(nodeAddDO, WorkflowNodePO.class);
             nodePO.setWorkflowCode(workflowCode);
             nodePO.setWorkflowNodeCode(workflowNodeCode);
             addNodes.add(nodePO);
@@ -1051,7 +941,7 @@ public class FlowManagerAppManager {
             if (ObjectUtil.isNotEmpty(nodeAddDO.getRecipientList())) {
                 List<String> recipientCodes = sequenceGenerator.getBatchIncreaseSeq(SequenceEnum.WORKFLOW_NODE_RECIPIENT_CODE, nodeAddDO.getRecipientList().size());
                 for (WorkflowNodeRecipientAddDO recipientAddDO : nodeAddDO.getRecipientList()) {
-                    EmsWorkflowNodeRecipientPO recipientPO = new EmsWorkflowNodeRecipientPO();
+                    WorkflowNodeRecipientPO recipientPO = new WorkflowNodeRecipientPO();
                     recipientPO.setWorkflowNodeRecipientCode(recipientCodes.get(nodeAddDO.getRecipientList().indexOf(recipientAddDO)));
                     recipientPO.setWorkflowNodeCode(workflowNodeCode);
                     recipientPO.setApprovalRuleType(recipientAddDO.getApprovalRuleType());
@@ -1339,14 +1229,14 @@ public class FlowManagerAppManager {
         log.info("FlowManagerAppManager-graphAdd: workflowName={}, user={}", addDO.getWorkflowName(), user);
 
         // 1. 校验流程名称唯一
-        EmsWorkflowPO existByName = workflowService.getByName(addDO.getWorkflowName());
+        WorkflowPO existByName = workflowService.getByName(addDO.getWorkflowName());
         BusinessAssert.isTrue(existByName == null, FlowErrorEnum.WORKFLOW_NAME_DUPLICATE);
 
         // 2. 生成流程编码
         String workflowCode = sequenceGenerator.getIncreaseSeq(SequenceEnum.WORKFLOW_CODE);
 
         // 3. 保存主表（引擎类型=1表示图驱动）
-        EmsWorkflowPO workflowPO = new EmsWorkflowPO();
+        WorkflowPO workflowPO = new WorkflowPO();
         workflowPO.setWorkflowCode(workflowCode);
         workflowPO.setWorkflowName(addDO.getWorkflowName());
         workflowPO.setDescription(addDO.getDescription());
@@ -1358,9 +1248,9 @@ public class FlowManagerAppManager {
 
         // 4. 保存节点（需要先建立前端ID到节点编码的映射）
         Map<String, String> nodeIdToCodeMap = new HashMap<>();
-        List<EmsWorkflowNodePO> nodePOList = new ArrayList<>();
+        List<WorkflowNodePO> nodePOList = new ArrayList<>();
         for (GraphWorkflowNodeAddDO nodeAddDO : addDO.getNodeList()) {
-            EmsWorkflowNodePO nodePO = new EmsWorkflowNodePO();
+            WorkflowNodePO nodePO = new WorkflowNodePO();
             String nodeCode = sequenceGenerator.getIncreaseSeq(SequenceEnum.WORKFLOW_NODE_CODE);
             nodePO.setWorkflowCode(workflowCode);
             nodePO.setWorkflowNodeCode(nodeCode);
@@ -1381,7 +1271,7 @@ public class FlowManagerAppManager {
         // 5. 保存接收者规则
         for (int i = 0; i < addDO.getNodeList().size(); i++) {
             GraphWorkflowNodeAddDO nodeAddDO = addDO.getNodeList().get(i);
-            EmsWorkflowNodePO nodePO = nodePOList.get(i);
+            WorkflowNodePO nodePO = nodePOList.get(i);
             if (nodeAddDO.getRecipientList() != null) {
                 saveGraphRecipients(workflowCode, nodePO.getWorkflowNodeCode(), nodeAddDO.getRecipientList());
             }
@@ -1391,7 +1281,7 @@ public class FlowManagerAppManager {
         Map<String, String> branchIdToCodeMap = new HashMap<>();
         for (int i = 0; i < addDO.getNodeList().size(); i++) {
             GraphWorkflowNodeAddDO nodeAddDO = addDO.getNodeList().get(i);
-            EmsWorkflowNodePO nodePO = nodePOList.get(i);
+            WorkflowNodePO nodePO = nodePOList.get(i);
             if (nodeAddDO.getBranches() != null && !nodeAddDO.getBranches().isEmpty()) {
                 Map<String, String> nodeBranchMap = saveGraphBranches(workflowCode, nodePO.getWorkflowNodeCode(), nodeAddDO.getBranches(), nodeIdToCodeMap);
                 branchIdToCodeMap.putAll(nodeBranchMap);
@@ -1416,11 +1306,11 @@ public class FlowManagerAppManager {
         log.info("FlowManagerAppManager-graphEdit: workflowCode={}", editDO.getWorkflowCode());
 
         // 1. 校验模板存在
-        EmsWorkflowPO existWorkflow = workflowService.getByWorkflowCode(editDO.getWorkflowCode());
+        WorkflowPO existWorkflow = workflowService.getByWorkflowCode(editDO.getWorkflowCode());
         BusinessAssert.notNull(existWorkflow, FlowErrorEnum.WORKFLOW_NOT_EXIST);
 
         // 2. 校验名称唯一
-        EmsWorkflowPO existByName = workflowService.getByNameExcludingCode(editDO.getWorkflowName(), editDO.getWorkflowCode());
+        WorkflowPO existByName = workflowService.getByNameExcludingCode(editDO.getWorkflowName(), editDO.getWorkflowCode());
         BusinessAssert.isTrue(existByName == null, FlowErrorEnum.WORKFLOW_NAME_DUPLICATE);
 
         // 3. 更新主表
@@ -1432,29 +1322,29 @@ public class FlowManagerAppManager {
         String workflowCode = editDO.getWorkflowCode();
 
         // 4. 删除旧的节点和关联数据
-        List<EmsWorkflowNodePO> oldNodes = workflowNodeService.getByWorkflowCode(workflowCode);
-        List<String> oldNodeCodes = oldNodes.stream().map(EmsWorkflowNodePO::getWorkflowNodeCode).collect(Collectors.toList());
+        List<WorkflowNodePO> oldNodes = workflowNodeService.getByWorkflowCode(workflowCode);
+        List<String> oldNodeCodes = oldNodes.stream().map(WorkflowNodePO::getWorkflowNodeCode).collect(Collectors.toList());
 
         // 删除旧的接收者
         if (!oldNodeCodes.isEmpty()) {
-            workflowNodeRecipientService.remove(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<EmsWorkflowNodeRecipientPO>()
-                    .in(EmsWorkflowNodeRecipientPO::getWorkflowNodeCode, oldNodeCodes));
+            workflowNodeRecipientService.remove(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<WorkflowNodeRecipientPO>()
+                    .in(WorkflowNodeRecipientPO::getWorkflowNodeCode, oldNodeCodes));
         }
         // 删除旧的分支
         workflowNodeBranchService.remove(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<WorkflowNodeBranchPO>()
                 .eq(WorkflowNodeBranchPO::getWorkflowCode, workflowCode));
         // 删除旧的连线
-        workflowTransitionService.remove(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<EmsWorkflowTransitionPO>()
-                .eq(EmsWorkflowTransitionPO::getWorkflowCode, workflowCode));
+        workflowTransitionService.remove(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<WorkflowTransitionPO>()
+                .eq(WorkflowTransitionPO::getWorkflowCode, workflowCode));
         // 删除旧的节点
-        workflowNodeService.remove(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<EmsWorkflowNodePO>()
-                .eq(EmsWorkflowNodePO::getWorkflowCode, workflowCode));
+        workflowNodeService.remove(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<WorkflowNodePO>()
+                .eq(WorkflowNodePO::getWorkflowCode, workflowCode));
 
         // 5. 重新保存节点
         Map<String, String> nodeIdToCodeMap = new HashMap<>();
-        List<EmsWorkflowNodePO> nodePOList = new ArrayList<>();
+        List<WorkflowNodePO> nodePOList = new ArrayList<>();
         for (GraphWorkflowNodeAddDO nodeAddDO : editDO.getNodeList()) {
-            EmsWorkflowNodePO nodePO = new EmsWorkflowNodePO();
+            WorkflowNodePO nodePO = new WorkflowNodePO();
             String nodeCode = sequenceGenerator.getIncreaseSeq(SequenceEnum.WORKFLOW_NODE_CODE);
             nodePO.setWorkflowCode(workflowCode);
             nodePO.setWorkflowNodeCode(nodeCode);
@@ -1474,7 +1364,7 @@ public class FlowManagerAppManager {
         // 6. 保存接收者
         for (int i = 0; i < editDO.getNodeList().size(); i++) {
             GraphWorkflowNodeAddDO nodeAddDO = editDO.getNodeList().get(i);
-            EmsWorkflowNodePO nodePO = nodePOList.get(i);
+            WorkflowNodePO nodePO = nodePOList.get(i);
             if (nodeAddDO.getRecipientList() != null) {
                 saveGraphRecipients(workflowCode, nodePO.getWorkflowNodeCode(), nodeAddDO.getRecipientList());
             }
@@ -1484,7 +1374,7 @@ public class FlowManagerAppManager {
         Map<String, String> branchIdToCodeMap = new HashMap<>();
         for (int i = 0; i < editDO.getNodeList().size(); i++) {
             GraphWorkflowNodeAddDO nodeAddDO = editDO.getNodeList().get(i);
-            EmsWorkflowNodePO nodePO = nodePOList.get(i);
+            WorkflowNodePO nodePO = nodePOList.get(i);
             if (nodeAddDO.getBranches() != null && !nodeAddDO.getBranches().isEmpty()) {
                 Map<String, String> nodeBranchMap = saveGraphBranches(workflowCode, nodePO.getWorkflowNodeCode(), nodeAddDO.getBranches(), nodeIdToCodeMap);
                 branchIdToCodeMap.putAll(nodeBranchMap);
@@ -1503,7 +1393,7 @@ public class FlowManagerAppManager {
     public GraphWorkflowDetailVO graphDetail(String workflowCode) {
         log.info("FlowManagerAppManager-graphDetail: workflowCode={}", workflowCode);
 
-        EmsWorkflowPO workflowPO = workflowService.getByWorkflowCode(workflowCode);
+        WorkflowPO workflowPO = workflowService.getByWorkflowCode(workflowCode);
         BusinessAssert.notNull(workflowPO, FlowErrorEnum.WORKFLOW_NOT_EXIST);
 
         GraphWorkflowDetailVO vo = new GraphWorkflowDetailVO();
@@ -1517,13 +1407,13 @@ public class FlowManagerAppManager {
         vo.setGmtModified(workflowPO.getGmtModified());
 
         // 获取节点列表
-        List<EmsWorkflowNodePO> nodePOList = workflowNodeService.getByWorkflowCode(workflowCode);
-        List<String> nodeCodes = nodePOList.stream().map(EmsWorkflowNodePO::getWorkflowNodeCode).collect(Collectors.toList());
+        List<WorkflowNodePO> nodePOList = workflowNodeService.getByWorkflowCode(workflowCode);
+        List<String> nodeCodes = nodePOList.stream().map(WorkflowNodePO::getWorkflowNodeCode).collect(Collectors.toList());
 
         // 获取接收者
-        List<EmsWorkflowNodeRecipientPO> recipientPOList = workflowNodeRecipientService.getByWorkflowNodeList(nodeCodes);
-        Map<String, List<EmsWorkflowNodeRecipientPO>> recipientMap = recipientPOList.stream()
-                .collect(Collectors.groupingBy(EmsWorkflowNodeRecipientPO::getWorkflowNodeCode));
+        List<WorkflowNodeRecipientPO> recipientPOList = workflowNodeRecipientService.getByWorkflowNodeList(nodeCodes);
+        Map<String, List<WorkflowNodeRecipientPO>> recipientMap = recipientPOList.stream()
+                .collect(Collectors.groupingBy(WorkflowNodeRecipientPO::getWorkflowNodeCode));
 
         // 获取分支
         List<WorkflowNodeBranchPO> branchPOList = workflowNodeBranchService.getByWorkflowCode(workflowCode);
@@ -1535,11 +1425,11 @@ public class FlowManagerAppManager {
         Map<String, List<WorkflowConditionGroupPO>> conditionGroupMap = nodeConditionGroups.stream()
                 .collect(Collectors.groupingBy(WorkflowConditionGroupPO::getNodeCode));
         // 获取连线
-        List<EmsWorkflowTransitionPO> transitionPOList = workflowTransitionService.getByWorkflowCode(workflowCode);
+        List<WorkflowTransitionPO> transitionPOList = workflowTransitionService.getByWorkflowCode(workflowCode);
 
         // 构建节点 VO
         List<GraphWorkflowNodeVO> nodeVOList = new ArrayList<>();
-        for (EmsWorkflowNodePO nodePO : nodePOList) {
+        for (WorkflowNodePO nodePO : nodePOList) {
             GraphWorkflowNodeVO nodeVO = new GraphWorkflowNodeVO();
             nodeVO.setWorkflowNodeCode(nodePO.getWorkflowNodeCode());
             nodeVO.setNodeId(nodePO.getWorkflowNodeCode()); // 暂时使用节点编码作为ID
@@ -1550,7 +1440,7 @@ public class FlowManagerAppManager {
             nodeVO.setLayout(nodePO.getLayout());
 
             // 接收者
-            List<EmsWorkflowNodeRecipientPO> recipients = recipientMap.get(nodePO.getWorkflowNodeCode());
+            List<WorkflowNodeRecipientPO> recipients = recipientMap.get(nodePO.getWorkflowNodeCode());
             if (recipients != null) {
                 nodeVO.setRecipientList(buildRecipientVOList(recipients));
             }
@@ -1582,9 +1472,9 @@ public class FlowManagerAppManager {
     // ==================== 图引擎辅助方法 ====================
 
     private void saveGraphRecipients(String workflowCode, String nodeCode, List<WorkflowNodeRecipientAddDO> recipientAddDOs) {
-        List<EmsWorkflowNodeRecipientPO> recipientPOList = new ArrayList<>();
+        List<WorkflowNodeRecipientPO> recipientPOList = new ArrayList<>();
         for (WorkflowNodeRecipientAddDO addDO : recipientAddDOs) {
-            EmsWorkflowNodeRecipientPO po = new EmsWorkflowNodeRecipientPO();
+            WorkflowNodeRecipientPO po = new WorkflowNodeRecipientPO();
             String recipientCode = sequenceGenerator.getIncreaseSeq(SequenceEnum.WORKFLOW_NODE_RECIPIENT_CODE);
             po.setWorkflowNodeRecipientCode(recipientCode);
             po.setWorkflowNodeCode(nodeCode);
@@ -1748,9 +1638,9 @@ public class FlowManagerAppManager {
     private void saveGraphTransitions(String workflowCode, List<GraphWorkflowEdgeAddDO> edgeAddDOs,
                                        Map<String, String> nodeIdToCodeMap,
                                        Map<String, String> branchIdToCodeMap) {
-        List<EmsWorkflowTransitionPO> transitionPOList = new ArrayList<>();
+        List<WorkflowTransitionPO> transitionPOList = new ArrayList<>();
         for (GraphWorkflowEdgeAddDO addDO : edgeAddDOs) {
-            EmsWorkflowTransitionPO po = new EmsWorkflowTransitionPO();
+            WorkflowTransitionPO po = new WorkflowTransitionPO();
             po.setWorkflowCode(workflowCode);
 
             // 转换节点ID为节点编码
@@ -1778,7 +1668,7 @@ public class FlowManagerAppManager {
         }
     }
 
-    private List<WorkflowNodeRecipientVO> buildRecipientVOList(List<EmsWorkflowNodeRecipientPO> recipientPOList) {
+    private List<WorkflowNodeRecipientVO> buildRecipientVOList(List<WorkflowNodeRecipientPO> recipientPOList) {
         return recipientPOList.stream().map(po -> {
             WorkflowNodeRecipientVO vo = new WorkflowNodeRecipientVO();
             vo.setWorkflowNodeRecipientCode(po.getWorkflowNodeRecipientCode());

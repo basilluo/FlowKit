@@ -54,10 +54,4 @@ public class WorkflowTemplateEditDO {
     @NotEmpty(message = "节点列表不能为空")
     @Valid
     private List<WorkflowNodeEditDO> nodeList;
-
-    /**
-     * 分配规则列表
-     */
-    @Valid
-    private List<WorkflowDistributeAddDO> distributeList;
 }
