@@ -23,9 +23,9 @@ spring:
   main:
     allow-bean-definition-overriding: true
   redis:
-    host: r-2ze6ad2yuqyrlqluflpd.redis.rds.aliyuncs.com
+    host: *
     port: 6379
-    password: xlian_redis_Dev
+    password: *
     database: 0
 
 mybatis:
