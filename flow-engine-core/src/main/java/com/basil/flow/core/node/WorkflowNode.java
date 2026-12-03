@@ -1,7 +1,7 @@
 package com.basil.flow.core.node;
 
 import com.basil.flow.model.WorkflowNodeDTO;
-import com.basil.flow.model.po.EmsWorkflowInstancePO;
+import com.basil.flow.model.po.WorkflowInstancePO;
 
 /**
  * @Author luole
@@ -14,7 +14,7 @@ public interface WorkflowNode {
      * @param node
      * @param instancePO 工作流实例
      */
-    void beforeExecute(EmsWorkflowInstancePO instancePO, WorkflowNodeDTO node);
+    void beforeExecute(WorkflowInstancePO instancePO, WorkflowNodeDTO node);
 
     /**
      * 执行
@@ -22,14 +22,14 @@ public interface WorkflowNode {
      * @param node
      * @param instancePO 工作流实例
      */
-    void execute(EmsWorkflowInstancePO instancePO, WorkflowNodeDTO node);
+    void execute(WorkflowInstancePO instancePO, WorkflowNodeDTO node);
 
     /**
      * 执行后处理逻辑
      * * @param node
      * * @param instancePO 工作流实例
      */
-    void afterExecute(EmsWorkflowInstancePO instancePO, WorkflowNodeDTO node);
+    void afterExecute(WorkflowInstancePO instancePO, WorkflowNodeDTO node);
 
 
     /**
@@ -39,5 +39,5 @@ public interface WorkflowNode {
      * @param workflowNodeCode
      * @return
      */
-    WorkflowNodeDTO getNextNode(EmsWorkflowInstancePO instancePO, String workflowNodeCode);
+    WorkflowNodeDTO getNextNode(WorkflowInstancePO instancePO, String workflowNodeCode);
 }

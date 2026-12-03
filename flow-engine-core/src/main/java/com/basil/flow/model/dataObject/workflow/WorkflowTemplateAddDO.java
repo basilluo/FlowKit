@@ -43,15 +43,15 @@ public class WorkflowTemplateAddDO {
     private String description;
 
     /**
+     * 引擎类型 0=序列号驱动 1=图驱动
+     */
+    @NotNull(message = "引擎类型不能为空")
+    private Integer engineType;
+
+    /**
      * 节点列表
      */
     @NotEmpty(message = "节点列表不能为空")
     @Valid
     private List<WorkflowNodeAddDO> nodeList;
-
-    /**
-     * 分配规则列表
-     */
-    @Valid
-    private List<WorkflowDistributeAddDO> distributeList;
 }

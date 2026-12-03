@@ -40,14 +40,6 @@
           </el-select>
         </el-form-item>
 
-        <el-form-item label="协会编码">
-          <el-input v-model="form.associationCode" placeholder="COMPANY_001" />
-        </el-form-item>
-
-        <el-form-item label="公司编码">
-          <el-input v-model="form.companyCode" placeholder="COMPANY_001" />
-        </el-form-item>
-
         <el-form-item label="业务快照(JSON)">
           <el-input
             v-model="form.businessSnapshot"
@@ -104,8 +96,6 @@ const form = ref({
   businessType: 'meeting_create',
   businessCode: '',
   submitUserCode: '',
-  associationCode: 'COMPANY_001',
-  companyCode: 'COMPANY_001',
   businessSnapshot: '{"amount": 3000}',
 })
 
@@ -124,7 +114,6 @@ async function handleSubmit() {
       submitUserCode: form.value.submitUserCode,
       businessCode: form.value.businessCode,
       businessType: form.value.businessType,
-      companyCode: form.value.companyCode,
       businessSnapshot: form.value.businessSnapshot || undefined,
     })
     result.value = {
@@ -150,8 +139,6 @@ function resetForm() {
     businessType: 'meeting_create',
     businessCode: '',
     submitUserCode: '',
-    associationCode: 'COMPANY_001',
-    companyCode: 'COMPANY_001',
     businessSnapshot: '{"amount": 3000}',
   }
   result.value = null

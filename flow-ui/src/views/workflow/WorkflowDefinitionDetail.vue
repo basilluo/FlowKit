@@ -27,6 +27,10 @@
             <div class="value">{{ detail.workflowName }}</div>
           </div>
           <div class="detail-item">
+            <div class="label">引擎类型</div>
+            <div class="value">{{ detail.engineType === 1 ? '图驱动' : '序列号驱动' }}</div>
+          </div>
+          <div class="detail-item">
             <div class="label">是否默认</div>
             <div class="value">{{ detail.isDefault ? '是' : '否' }}</div>
           </div>
@@ -110,7 +114,7 @@
       <!-- 编辑/新增模式 -->
       <el-form v-if="!isReadonly" :model="form" label-width="110px" size="default">
         <el-row :gutter="16">
-          <el-col :span="12">
+          <el-col :span="8">
             <el-form-item label="流程名称" required>
               <el-input
                 v-model="form.workflowName"
@@ -120,7 +124,15 @@
               />
             </el-form-item>
           </el-col>
-          <el-col :span="6">
+          <el-col :span="8">
+            <el-form-item label="引擎类型" required>
+              <el-select v-model="form.engineType" style="width: 180px">
+                <el-option label="序列号驱动" :value="0" />
+                <el-option label="图驱动" :value="1" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="4">
             <el-form-item label="是否默认">
               <el-switch v-model="form.isDefault" />
             </el-form-item>
@@ -446,6 +458,7 @@ interface FormNode {
 const form = reactive({
   workflowCode: '',
   workflowName: '',
+  engineType: 0, // 0=序列号驱动 1=图驱动
   isDefault: false,
   status: 1,
   description: '',
@@ -488,6 +501,7 @@ const loadDetail = async (code: string, fillForm: boolean) => {
       // 编辑模式：回填表单
       form.workflowCode = data.workflowCode
       form.workflowName = data.workflowName
+      form.engineType = data.engineType ?? 0
       form.isDefault = !!data.isDefault
       form.status = data.status === 0 ? 0 : 1
       form.description = data.description || ''
@@ -758,6 +772,7 @@ const submitForm = async () => {
     // 构建 payload
     const payload: any = {
       workflowName: form.workflowName,
+      engineType: form.engineType,
       isDefault: form.isDefault,
       status: form.status,
       description: form.description,

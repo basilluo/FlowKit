@@ -1,8 +1,8 @@
 package com.basil.flow.core.util;
 
 import com.basil.flow.common.enums.WorkflowNodeTypeEnum;
-import com.basil.flow.model.po.EmsWorkflowNodePO;
-import com.basil.flow.model.po.EmsWorkflowTransitionPO;
+import com.basil.flow.model.po.WorkflowNodePO;
+import com.basil.flow.model.po.WorkflowTransitionPO;
 import com.basil.flow.model.po.WorkflowConditionGroupPO;
 import com.basil.flow.model.po.WorkflowNodeBranchPO;
 import lombok.extern.slf4j.Slf4j;
@@ -39,18 +39,18 @@ public class GraphPathResolver {
      * @param conditionContext   条件评估上下文
      * @return 解析后的节点路径（不含 LOGIC 节点），按遍历顺序
      */
-    public static List<EmsWorkflowNodePO> resolvePath(
-            List<EmsWorkflowNodePO> allNodes,
-            List<EmsWorkflowTransitionPO> allTransitions,
+    public static List<WorkflowNodePO> resolvePath(
+            List<WorkflowNodePO> allNodes,
+            List<WorkflowTransitionPO> allTransitions,
             Map<String, List<WorkflowNodeBranchPO>> nodeBranchMap,
             Map<String, WorkflowConditionGroupPO> conditionGroupMap,
             ConditionEvaluator conditionEvaluator,
             ConditionEvaluator.ConditionContext conditionContext) {
 
-        List<EmsWorkflowNodePO> path = new ArrayList<>();
+        List<WorkflowNodePO> path = new ArrayList<>();
         Set<String> visitedNodes = new HashSet<>();
 
-        EmsWorkflowNodePO startNode = findStartNode(allNodes);
+        WorkflowNodePO startNode = findStartNode(allNodes);
         if (startNode == null) {
             log.warn("流程无开始节点");
             return path;
@@ -64,7 +64,7 @@ public class GraphPathResolver {
                 break;
             }
 
-            EmsWorkflowNodePO currentNode = findNodeByCode(allNodes, currentNodeCode);
+            WorkflowNodePO currentNode = findNodeByCode(allNodes, currentNodeCode);
             if (currentNode == null) {
                 log.warn("未找到节点: nodeCode={}", currentNodeCode);
                 break;
@@ -82,7 +82,7 @@ public class GraphPathResolver {
             path.add(currentNode);
 
             // 获取下一个节点
-            List<EmsWorkflowTransitionPO> outgoing = getOrderedOutgoing(allTransitions, currentNodeCode);
+            List<WorkflowTransitionPO> outgoing = getOrderedOutgoing(allTransitions, currentNodeCode);
             if (outgoing.isEmpty()) {
                 break;
             }
@@ -105,9 +105,9 @@ public class GraphPathResolver {
      * @return 下一个节点编码
      */
     public static String resolveLogicNode(
-            EmsWorkflowNodePO logicNode,
-            List<EmsWorkflowNodePO> allNodes,
-            List<EmsWorkflowTransitionPO> allTransitions,
+            WorkflowNodePO logicNode,
+            List<WorkflowNodePO> allNodes,
+            List<WorkflowTransitionPO> allTransitions,
             Map<String, List<WorkflowNodeBranchPO>> nodeBranchMap,
             Map<String, WorkflowConditionGroupPO> conditionGroupMap,
             ConditionEvaluator conditionEvaluator,
@@ -168,8 +168,8 @@ public class GraphPathResolver {
     /**
      * 获取节点的默认出边目标
      */
-    private static String getDefaultTransitionTarget(String nodeCode, List<EmsWorkflowTransitionPO> allTransitions) {
-        List<EmsWorkflowTransitionPO> outgoing = getOrderedOutgoing(allTransitions, nodeCode);
+    private static String getDefaultTransitionTarget(String nodeCode, List<WorkflowTransitionPO> allTransitions) {
+        List<WorkflowTransitionPO> outgoing = getOrderedOutgoing(allTransitions, nodeCode);
         if (outgoing.isEmpty()) {
             return null;
         }
@@ -181,8 +181,8 @@ public class GraphPathResolver {
     /**
      * 获取节点的出向边，按优先级排序
      */
-    public static List<EmsWorkflowTransitionPO> getOrderedOutgoing(
-            List<EmsWorkflowTransitionPO> allTransitions, String nodeCode) {
+    public static List<WorkflowTransitionPO> getOrderedOutgoing(
+            List<WorkflowTransitionPO> allTransitions, String nodeCode) {
         return allTransitions.stream()
                 .filter(t -> nodeCode.equals(t.getFromNodeCode()))
                 .sorted((a, b) -> {
@@ -195,13 +195,13 @@ public class GraphPathResolver {
 
     // ==================== 内部工具 ====================
 
-    private static EmsWorkflowNodePO findStartNode(List<EmsWorkflowNodePO> allNodes) {
+    private static WorkflowNodePO findStartNode(List<WorkflowNodePO> allNodes) {
         return allNodes.stream()
                 .filter(n -> WorkflowNodeTypeEnum.START.getCode().equals(n.getNodeType()))
                 .findFirst().orElse(null);
     }
 
-    private static EmsWorkflowNodePO findNodeByCode(List<EmsWorkflowNodePO> nodes, String code) {
+    private static WorkflowNodePO findNodeByCode(List<WorkflowNodePO> nodes, String code) {
         return nodes.stream()
                 .filter(n -> code.equals(n.getWorkflowNodeCode()))
                 .findFirst().orElse(null);

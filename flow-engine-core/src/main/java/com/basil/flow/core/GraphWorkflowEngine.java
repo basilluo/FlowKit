@@ -15,25 +15,24 @@ import com.basil.flow.model.WorkflowNodeDTO;
 import com.basil.flow.model.WorkflowNodeRecipientDTO;
 import com.basil.flow.model.WorkflowSnapshotDTO;
 import com.basil.flow.model.WorkflowTransitionDTO;
-import com.basil.flow.model.po.EmsWorkflowInstanceNodeHierarchyPO;
-import com.basil.flow.model.po.EmsWorkflowInstanceNodePO;
-import com.basil.flow.model.po.EmsWorkflowInstancePO;
-import com.basil.flow.model.po.EmsWorkflowNodePO;
-import com.basil.flow.model.po.EmsWorkflowNodeRecipientPO;
-import com.basil.flow.model.po.EmsWorkflowPO;
-import com.basil.flow.model.po.EmsWorkflowTransitionPO;
+import com.basil.flow.model.po.WorkflowInstanceNodeHierarchyPO;
+import com.basil.flow.model.po.WorkflowInstanceNodePO;
+import com.basil.flow.model.po.WorkflowInstancePO;
+import com.basil.flow.model.po.WorkflowNodePO;
+import com.basil.flow.model.po.WorkflowNodeRecipientPO;
+import com.basil.flow.model.po.WorkflowPO;
+import com.basil.flow.model.po.WorkflowTransitionPO;
 import com.basil.flow.model.po.WorkflowConditionGroupPO;
 import com.basil.flow.model.po.WorkflowNodeBranchPO;
 import com.basil.flow.service.WorkflowConditionGroupService;
 import com.basil.flow.service.WorkflowNodeBranchService;
-import com.basil.flow.service.workflow.EmsWorkflowInstanceNodeHierarchyService;
-import com.basil.flow.service.workflow.EmsWorkflowInstanceNodeRecipientService;
-import com.basil.flow.service.workflow.EmsWorkflowInstanceNodeService;
-import com.basil.flow.service.workflow.EmsWorkflowInstanceService;
-import com.basil.flow.service.workflow.EmsWorkflowInstanceTokenService;
-import com.basil.flow.service.workflow.EmsWorkflowNodeRecipientService;
-import com.basil.flow.service.workflow.EmsWorkflowNodeService;
-import com.basil.flow.service.workflow.EmsWorkflowTransitionService;
+import com.basil.flow.service.WorkflowInstanceNodeHierarchyService;
+import com.basil.flow.service.WorkflowInstanceNodeRecipientService;
+import com.basil.flow.service.WorkflowInstanceNodeService;
+import com.basil.flow.service.WorkflowInstanceService;
+import com.basil.flow.service.WorkflowNodeRecipientService;
+import com.basil.flow.service.WorkflowNodeService;
+import com.basil.flow.service.WorkflowTransitionService;
 import com.basil.flow.common.redis.SequenceGenerator;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -58,21 +57,19 @@ import java.util.stream.Collectors;
 public class GraphWorkflowEngine extends AbstractWorkflowEngine {
 
     @Resource
-    private EmsWorkflowNodeService workflowNodeService;
+    private WorkflowNodeService workflowNodeService;
     @Resource
-    private EmsWorkflowInstanceService workflowInstanceService;
+    private WorkflowInstanceService workflowInstanceService;
     @Resource
-    private EmsWorkflowNodeRecipientService workflowNodeRecipientService;
+    private WorkflowNodeRecipientService workflowNodeRecipientService;
     @Resource
-    private EmsWorkflowTransitionService workflowTransitionService;
+    private WorkflowTransitionService workflowTransitionService;
     @Resource
-    private EmsWorkflowInstanceTokenService workflowInstanceTokenService;
+    private WorkflowInstanceNodeHierarchyService nodeHierarchyService;
     @Resource
-    private EmsWorkflowInstanceNodeHierarchyService nodeHierarchyService;
+    private WorkflowInstanceNodeService workflowInstanceNodeService;
     @Resource
-    private EmsWorkflowInstanceNodeService workflowInstanceNodeService;
-    @Resource
-    private EmsWorkflowInstanceNodeRecipientService nodeRecipientService;
+    private WorkflowInstanceNodeRecipientService nodeRecipientService;
     @Resource
     private SequenceGenerator sequenceGenerator;
     @Resource
@@ -90,16 +87,15 @@ public class GraphWorkflowEngine extends AbstractWorkflowEngine {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public String createWorkflowInstance(EmsWorkflowPO workflowPO, String associationCode, String submitter,
-                                          String businessCode, String businessType, String businessSnapshot) {
+    public String createWorkflowInstance(WorkflowPO workflowPO, String associationCode, String submitter,
+                                         String businessCode, String businessType, String businessSnapshot) {
         log.info("GraphEngine-createWorkflowInstance: workflowCode={}, businessCode={}",
                 workflowPO.getWorkflowCode(), businessCode);
 
-        EmsWorkflowInstancePO instancePO = new EmsWorkflowInstancePO();
+        WorkflowInstancePO instancePO = new WorkflowInstancePO();
         String workflowInstanceCode = sequenceGenerator.getIncreaseSeq(SequenceEnum.WORKFLOW_INSTANCE);
         instancePO.setWorkflowInstanceCode(workflowInstanceCode);
         instancePO.setWorkflowCode(workflowPO.getWorkflowCode());
-        instancePO.setAssociationCode(associationCode);
         instancePO.setBusinessCode(businessCode);
         instancePO.setBusinessType(businessType);
         instancePO.setSubmitUserCode(submitter);
@@ -109,21 +105,21 @@ public class GraphWorkflowEngine extends AbstractWorkflowEngine {
         instancePO.setBusinessSnapshot(businessSnapshot);
 
         // 1. 加载完整流程定义
-        List<EmsWorkflowNodePO> allNodes = workflowNodeService.getByWorkflowCode(workflowPO.getWorkflowCode());
+        List<WorkflowNodePO> allNodes = workflowNodeService.getByWorkflowCode(workflowPO.getWorkflowCode());
         List<String> nodeCodeList = allNodes.stream()
-                .map(EmsWorkflowNodePO::getWorkflowNodeCode).collect(Collectors.toList());
-        List<EmsWorkflowNodeRecipientPO> recipientPOList = workflowNodeRecipientService.getByWorkflowNodeList(nodeCodeList);
-        Map<String, List<EmsWorkflowNodeRecipientPO>> nodeRecipientMap = recipientPOList.stream()
-                .collect(Collectors.groupingBy(EmsWorkflowNodeRecipientPO::getWorkflowNodeCode));
-        List<EmsWorkflowTransitionPO> allTransitions = workflowTransitionService
+                .map(WorkflowNodePO::getWorkflowNodeCode).collect(Collectors.toList());
+        List<WorkflowNodeRecipientPO> recipientPOList = workflowNodeRecipientService.getByWorkflowNodeList(nodeCodeList);
+        Map<String, List<WorkflowNodeRecipientPO>> nodeRecipientMap = recipientPOList.stream()
+                .collect(Collectors.groupingBy(WorkflowNodeRecipientPO::getWorkflowNodeCode));
+        List<WorkflowTransitionPO> allTransitions = workflowTransitionService
                 .getByWorkflowCode(workflowPO.getWorkflowCode());
 
         // 2. 加载所有 LOGIC 节点的分支定义
-        List<EmsWorkflowNodePO> logicNodes = allNodes.stream()
+        List<WorkflowNodePO> logicNodes = allNodes.stream()
                 .filter(n -> WorkflowNodeTypeEnum.LOGIC.getCode().equals(n.getNodeType()))
                 .collect(Collectors.toList());
         List<String> logicNodeCodes = logicNodes.stream()
-                .map(EmsWorkflowNodePO::getWorkflowNodeCode).collect(Collectors.toList());
+                .map(WorkflowNodePO::getWorkflowNodeCode).collect(Collectors.toList());
         List<WorkflowNodeBranchPO> allBranches = workflowNodeBranchService.getByWorkflowNodeCodes(logicNodeCodes);
         Map<String, List<WorkflowNodeBranchPO>> nodeBranchMap = allBranches.stream()
                 .collect(Collectors.groupingBy(WorkflowNodeBranchPO::getWorkflowNodeCode));
@@ -140,11 +136,11 @@ public class GraphWorkflowEngine extends AbstractWorkflowEngine {
         ConditionEvaluator.ConditionContext conditionContext = buildConditionContext(instancePO, businessSnapshot);
 
         // 5. 沿图遍历，预解析条件分支逻辑节点，确定唯一的审批路径
-        List<EmsWorkflowNodePO> resolvedPath = GraphPathResolver.resolvePath(
+        List<WorkflowNodePO> resolvedPath = GraphPathResolver.resolvePath(
                 allNodes, allTransitions, nodeBranchMap, conditionGroupMap,
                 conditionEvaluator, conditionContext);
         log.info("GraphEngine-路径预解析完成: path={}",
-                resolvedPath.stream().map(EmsWorkflowNodePO::getWorkflowNodeCode).collect(Collectors.toList()));
+                resolvedPath.stream().map(WorkflowNodePO::getWorkflowNodeCode).collect(Collectors.toList()));
 
         // 6. 按遍历顺序重排 serialNum
         for (int i = 0; i < resolvedPath.size(); i++) {
@@ -152,16 +148,16 @@ public class GraphWorkflowEngine extends AbstractWorkflowEngine {
         }
 
         // 7. 创建实例节点（仅路径上的节点，不含 LOGIC 节点）
-        List<EmsWorkflowInstanceNodePO> instanceNodePOList = new ArrayList<>();
-        List<EmsWorkflowInstanceNodeHierarchyPO> hierarchyPOList = new ArrayList<>();
+        List<WorkflowInstanceNodePO> instanceNodePOList = new ArrayList<>();
+        List<WorkflowInstanceNodeHierarchyPO> hierarchyPOList = new ArrayList<>();
         long hierarchyCount = resolvedPath.stream()
                 .mapToLong(n -> nodeRecipientMap.getOrDefault(n.getWorkflowNodeCode(), new ArrayList<>()).size())
                 .sum();
         List<String> hierarchyCodeList = sequenceGenerator.getBatchIncreaseSeq(
                 SequenceEnum.WORKFLOW_INSTANCE_NODE_HIERARCHY, Math.max(1, (int) hierarchyCount));
         Iterator<String> hierarchyCodeIterator = hierarchyCodeList.iterator();
-        for (EmsWorkflowNodePO workflowNodePO : resolvedPath) {
-            EmsWorkflowInstanceNodePO instanceNodePO = new EmsWorkflowInstanceNodePO();
+        for (WorkflowNodePO workflowNodePO : resolvedPath) {
+            WorkflowInstanceNodePO instanceNodePO = new WorkflowInstanceNodePO();
             instanceNodePO.setWorkflowInstanceCode(workflowInstanceCode);
             instanceNodePO.setWorkflowNodeCode(workflowNodePO.getWorkflowNodeCode());
             instanceNodePO.setNodeStatus(WorkflowStatusEnum.PENDING.getCode());
@@ -170,13 +166,13 @@ public class GraphWorkflowEngine extends AbstractWorkflowEngine {
             instanceNodePO.setApprovalMethod(workflowNodePO.getApprovalMethod());
             instanceNodePOList.add(instanceNodePO);
 
-            List<EmsWorkflowNodeRecipientPO> nodeRecipientPOList =
+            List<WorkflowNodeRecipientPO> nodeRecipientPOList =
                     nodeRecipientMap.get(workflowNodePO.getWorkflowNodeCode());
             if (ObjectUtil.isEmpty(nodeRecipientPOList)) continue;
 
             Set<String> nodeApprovalUsers = new HashSet<>();
-            for (EmsWorkflowNodeRecipientPO nodeRecipientPO : nodeRecipientPOList) {
-                EmsWorkflowInstanceNodeHierarchyPO hierarchyPO = new EmsWorkflowInstanceNodeHierarchyPO();
+            for (WorkflowNodeRecipientPO nodeRecipientPO : nodeRecipientPOList) {
+                WorkflowInstanceNodeHierarchyPO hierarchyPO = new WorkflowInstanceNodeHierarchyPO();
                 if (hierarchyCodeIterator.hasNext()) {
                     hierarchyPO.setHierarchyCode(hierarchyCodeIterator.next());
                 }
@@ -234,13 +230,12 @@ public class GraphWorkflowEngine extends AbstractWorkflowEngine {
     /**
      * 构建条件评估上下文
      */
-    private ConditionEvaluator.ConditionContext buildConditionContext(EmsWorkflowInstancePO instancePO, String businessSnapshot) {
+    private ConditionEvaluator.ConditionContext buildConditionContext(WorkflowInstancePO instancePO, String businessSnapshot) {
         ConditionEvaluator.ConditionContext context = new ConditionEvaluator.ConditionContext();
         context.setBusinessCode(instancePO.getBusinessCode());
         context.setBusinessType(instancePO.getBusinessType());
         context.setWorkflowInstanceCode(instancePO.getWorkflowInstanceCode());
         context.setSubmitterCode(instancePO.getSubmitUserCode());
-        context.setBizOrganizationCode(instancePO.getAssociationCode());
 
         // 解析业务快照
         if (ObjectUtil.isNotEmpty(businessSnapshot)) {
@@ -257,15 +252,15 @@ public class GraphWorkflowEngine extends AbstractWorkflowEngine {
     /**
      * 构建快照 — 节点列表为预解析路径，连线保留用于追溯
      */
-    private String buildGraphSnapshot(EmsWorkflowPO workflowPO,
-                                       List<EmsWorkflowNodePO> resolvedNodes,
-                                       Map<String, List<EmsWorkflowNodeRecipientPO>> nodeRecipientMap,
-                                       List<EmsWorkflowTransitionPO> transitionPOList) {
+    private String buildGraphSnapshot(WorkflowPO workflowPO,
+                                      List<WorkflowNodePO> resolvedNodes,
+                                      Map<String, List<WorkflowNodeRecipientPO>> nodeRecipientMap,
+                                      List<WorkflowTransitionPO> transitionPOList) {
         WorkflowSnapshotDTO snapshot = new WorkflowSnapshotDTO();
         snapshot.setWorkflow(BeanUtil.copyProperties(workflowPO, WorkflowDTO.class));
 
         List<WorkflowNodeDTO> nodeDTOS = new ArrayList<>();
-        for (EmsWorkflowNodePO nodePO : resolvedNodes) {
+        for (WorkflowNodePO nodePO : resolvedNodes) {
             WorkflowNodeDTO nodeDTO = BeanUtil.copyProperties(nodePO, WorkflowNodeDTO.class);
             nodeDTO.setNodeRecipientList(BeanUtil.copyToList(
                     nodeRecipientMap.get(nodeDTO.getWorkflowNodeCode()), WorkflowNodeRecipientDTO.class));
@@ -283,20 +278,20 @@ public class GraphWorkflowEngine extends AbstractWorkflowEngine {
     // ==================== 运行时导航（serialNum 线性推进，与 Token 联动）====================
 
     @Override
-    public WorkflowNodeDTO getInstanceFirstNode(EmsWorkflowInstancePO instancePO) {
+    public WorkflowNodeDTO getInstanceFirstNode(WorkflowInstancePO instancePO) {
         return getSnapshotNodes(instancePO).stream()
                 .filter(node -> WorkflowNodeTypeEnum.START.getCode().equals(node.getNodeType()))
                 .findFirst().orElse(null);
     }
 
     @Override
-    public WorkflowNodeDTO getInstanceCurrentNode(EmsWorkflowInstancePO instancePO) {
+    public WorkflowNodeDTO getInstanceCurrentNode(WorkflowInstancePO instancePO) {
         List<WorkflowNodeDTO> nodes = getSnapshotNodes(instancePO);
         return nodes.stream().filter(node -> node.getSerialNum().equals(instancePO.getCurrentSerialNum())).findFirst().orElse(null);
     }
 
     @Override
-    public WorkflowNodeDTO getInstanceNextNode(EmsWorkflowInstancePO instancePO, String workflowNodeCode) {
+    public WorkflowNodeDTO getInstanceNextNode(WorkflowInstancePO instancePO, String workflowNodeCode) {
         List<WorkflowNodeDTO> nodes = getSnapshotNodes(instancePO);
         return nodes.stream()
                 .filter(n -> n.getSerialNum() > instancePO.getCurrentSerialNum())
@@ -305,7 +300,7 @@ public class GraphWorkflowEngine extends AbstractWorkflowEngine {
     }
 
     @Override
-    public WorkflowNodeDTO getInstanceEndNode(EmsWorkflowInstancePO instancePO) {
+    public WorkflowNodeDTO getInstanceEndNode(WorkflowInstancePO instancePO) {
         log.info("获取结束节点:workflowInstanceCode={}", instancePO.getWorkflowInstanceCode());
         List<WorkflowNodeDTO> nodes = getSnapshotNodes(instancePO);
         return nodes.stream()
@@ -313,13 +308,13 @@ public class GraphWorkflowEngine extends AbstractWorkflowEngine {
                 .findFirst().orElse(null);
     }
 
-    protected EmsWorkflowNodePO evaluateNextNode(EmsWorkflowNodePO workflowNodePO,
-                                                 EmsWorkflowInstancePO instancePO) {
+    protected WorkflowNodePO evaluateNextNode(WorkflowNodePO workflowNodePO,
+                                              WorkflowInstancePO instancePO) {
         return workflowNodePO;
     }
 
 
-    private WorkflowNodeDTO findNodeInSnapshot(EmsWorkflowInstancePO instancePO, String nodeCode) {
+    private WorkflowNodeDTO findNodeInSnapshot(WorkflowInstancePO instancePO, String nodeCode) {
         return getSnapshotNodes(instancePO).stream()
                 .filter(n -> n.getWorkflowNodeCode().equals(nodeCode))
                 .findFirst().orElse(null);
@@ -328,7 +323,7 @@ public class GraphWorkflowEngine extends AbstractWorkflowEngine {
     // ==================== Token 管理 ====================
 //
 //    private void createToken(String workflowInstanceCode, String nodeCode) {
-//        EmsWorkflowInstanceTokenPO token = new EmsWorkflowInstanceTokenPO();
+//        WorkflowInstanceTokenPO token = new WorkflowInstanceTokenPO();
 //        token.setTokenCode(IdUtil.fastSimpleUUID());
 //        token.setWorkflowInstanceCode(workflowInstanceCode);
 //        token.setNodeCode(nodeCode);
@@ -340,9 +335,9 @@ public class GraphWorkflowEngine extends AbstractWorkflowEngine {
 //    }
 //
 //    private void consumeTokenAtNode(String workflowInstanceCode, String nodeCode) {
-//        List<EmsWorkflowInstanceTokenPO> tokens = workflowInstanceTokenService
+//        List<WorkflowInstanceTokenPO> tokens = workflowInstanceTokenService
 //                .getByNodeCode(workflowInstanceCode, nodeCode);
-//        for (EmsWorkflowInstanceTokenPO token : tokens) {
+//        for (WorkflowInstanceTokenPO token : tokens) {
 //            token.setTokenStatus(1);
 //            token.setGmtModified(new Date());
 //            workflowInstanceTokenService.updateById(token);
@@ -351,9 +346,9 @@ public class GraphWorkflowEngine extends AbstractWorkflowEngine {
 //    }
 //
 //    private void consumeAllTokens(String workflowInstanceCode) {
-//        List<EmsWorkflowInstanceTokenPO> tokens = workflowInstanceTokenService
+//        List<WorkflowInstanceTokenPO> tokens = workflowInstanceTokenService
 //                .getByInstanceCode(workflowInstanceCode);
-//        for (EmsWorkflowInstanceTokenPO token : tokens) {
+//        for (WorkflowInstanceTokenPO token : tokens) {
 //            token.setTokenStatus(1);
 //            token.setGmtModified(new Date());
 //        }

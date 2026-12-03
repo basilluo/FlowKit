@@ -19,12 +19,6 @@ public class WorkflowApprovalListDO extends PageQuery {
      */
     private String workflowInstanceCode;
     /**
-     * 流程类型
-     * create 创建 completed 完成 settlement 结算
-     *
-     */
-    private String workflowType;
-    /**
      * 提交人
      *
      */

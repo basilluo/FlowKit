@@ -16,10 +16,6 @@
           <el-icon><Setting /></el-icon>
           <span>工作流定义</span>
         </el-menu-item>
-        <el-menu-item index="/workflow/distribute">
-          <el-icon><Share /></el-icon>
-          <span>工作流分配</span>
-        </el-menu-item>
         <el-menu-item index="/workflow/mock-submit">
           <el-icon><Upload /></el-icon>
           <span>模拟提交</span>

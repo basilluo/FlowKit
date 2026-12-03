@@ -9,15 +9,13 @@ import com.basil.flow.common.base.exception.AppException;
 import com.basil.flow.common.base.exception.BusinessAssert;
 import com.basil.flow.common.enums.FlowErrorEnum;
 import com.basil.flow.common.enums.WorkflowApprovalMethodEnum;
-import com.basil.flow.common.enums.WorkflowSendOaEventTypeEnum;
+import com.basil.flow.common.enums.WorkflowSendEventTypeEnum;
 import com.basil.flow.common.enums.WorkflowStatusEnum;
 import com.basil.flow.common.util.AfterCommitExecutor;
 import com.basil.flow.model.po.*;
-import com.basil.flow.service.workflow.EmsPushTaskService;
-import com.basil.flow.service.workflow.EmsWorkflowInstanceNodeRecipientService;
-import com.basil.flow.service.workflow.EmsWorkflowInstanceNodeService;
-import com.basil.flow.service.workflow.EmsWorkflowInstanceService;
-import com.basil.flow.common.enums.*;
+import com.basil.flow.service.WorkflowInstanceNodeRecipientService;
+import com.basil.flow.service.WorkflowInstanceNodeService;
+import com.basil.flow.service.WorkflowInstanceService;
 import com.basil.flow.api.param.ApprovalRule;
 import com.basil.flow.core.approvalRule.ApprovalRuleRegistry;
 import com.basil.flow.core.node.AbstractWorkflowNodeStrategy;
@@ -27,9 +25,7 @@ import com.basil.flow.model.WorkflowDTO;
 import com.basil.flow.model.WorkflowNodeDTO;
 import com.basil.flow.model.WorkflowNodeRecipientDTO;
 import com.basil.flow.model.WorkflowSnapshotDTO;
-import com.basil.flow.model.po.*;
 import com.basil.flow.mq.producer.FlowEngineMqProducer;
-import com.basil.flow.service.workflow.*;
 import lombok.extern.slf4j.Slf4j;
 
 
@@ -46,17 +42,15 @@ import java.util.stream.Collectors;
 @Slf4j
 public abstract class AbstractWorkflowEngine implements WorkflowEngine {
     @Resource
-    private EmsPushTaskService pushTaskService;
+    private WorkflowInstanceNodeRecipientService nodeRecipientService;
     @Resource
-    private EmsWorkflowInstanceNodeRecipientService nodeRecipientService;
-    @Resource
-    private EmsWorkflowInstanceService workflowInstanceService;
+    private WorkflowInstanceService workflowInstanceService;
     @Resource
     private FlowEngineMqProducer flowEngineMqProducer;
     @Resource
     private AfterCommitExecutor afterCommitExecutor;
     @Resource
-    private EmsWorkflowInstanceNodeService workflowInstanceNodeService;
+    private WorkflowInstanceNodeService workflowInstanceNodeService;
     @Resource
     private ConditionEvaluator conditionEvaluator;
 
@@ -64,7 +58,7 @@ public abstract class AbstractWorkflowEngine implements WorkflowEngine {
     @Override
     public void startWorkflow(String workflowInstanceCode) {
         log.info("开始审批流程:workflowInstanceCode={}", workflowInstanceCode);
-        EmsWorkflowInstancePO instancePO = workflowInstanceService.getByInstanceCode(workflowInstanceCode);
+        WorkflowInstancePO instancePO = workflowInstanceService.getByInstanceCode(workflowInstanceCode);
         WorkflowNodeDTO firstNode = getInstanceFirstNode(instancePO);
         if (firstNode == null) {
             log.info("审批流程:workflowInstanceCode={},无开始节点", workflowInstanceCode);
@@ -96,7 +90,7 @@ public abstract class AbstractWorkflowEngine implements WorkflowEngine {
     @Transactional(rollbackFor = Exception.class)
     public void approveWorkflow(String workflowInstanceCode, String recipientCode, String approvalUserCode, String approvalUserName, String remark) {
         log.info("同意审批流程:workflowInstanceCode={},recipientCode={},approvalUserCode={},approvalUserName={},remark={}", workflowInstanceCode, recipientCode, approvalUserCode, approvalUserName, remark);
-        EmsWorkflowInstancePO instancePO = workflowInstanceService.getByInstanceCode(workflowInstanceCode);
+        WorkflowInstancePO instancePO = workflowInstanceService.getByInstanceCode(workflowInstanceCode);
         //更新当前审批事项
         nodeRecipientService.updateRecipientDealt(instancePO.getWorkflowInstanceCode(), recipientCode, approvalUserCode, approvalUserName, WorkflowStatusEnum.APPROVED, remark);
         //获取当前节点信息
@@ -122,14 +116,14 @@ public abstract class AbstractWorkflowEngine implements WorkflowEngine {
         }
         afterCommitExecutor.execute(() -> {
             log.info("审批流程:workflowInstanceCode={},nodeCode={},审批已办推送oa事件", workflowInstanceCode, instancePO.getCurrentSerialNum());
-            flowEngineMqProducer.sendOaEvent(instancePO.getWorkflowCode(), instancePO.getWorkflowInstanceCode(), node.getWorkflowNodeCode(), WorkflowSendOaEventTypeEnum.APPROVAL_DONE, approvalUserCode);
+            flowEngineMqProducer.sendOaEvent(instancePO.getWorkflowCode(), instancePO.getWorkflowInstanceCode(), node.getWorkflowNodeCode(), WorkflowSendEventTypeEnum.APPROVAL_DONE, approvalUserCode);
             //如果节点是或签，给该节点的其他审批人(刚被置为已失效)推一条已办消息
             if (WorkflowApprovalMethodEnum.ANY_ONE.getCode().equals(node.getApprovalMethod())) {
                 log.info("开始执行节点其他已失效审批人已办推送oa事件:workflowInstanceCode={},nodeCode={}", workflowInstanceCode, node.getWorkflowNodeCode());
-                List<EmsWorkflowInstanceNodeRecipientPO> nodeExpiredRecipientPOS = nodeRecipientService.getNodeExpiredRecipientList(instancePO.getWorkflowInstanceCode(), node.getWorkflowNodeCode());
-                List<String> expiredApprovalUserCodes = nodeExpiredRecipientPOS.stream().map(EmsWorkflowInstanceNodeRecipientPO::getApprovalUserCode).collect(Collectors.toList());
+                List<WorkflowInstanceNodeRecipientPO> nodeExpiredRecipientPOS = nodeRecipientService.getNodeExpiredRecipientList(instancePO.getWorkflowInstanceCode(), node.getWorkflowNodeCode());
+                List<String> expiredApprovalUserCodes = nodeExpiredRecipientPOS.stream().map(WorkflowInstanceNodeRecipientPO::getApprovalUserCode).collect(Collectors.toList());
                 String receiverCode = String.join(",", expiredApprovalUserCodes);
-                flowEngineMqProducer.sendOaEvent(instancePO.getWorkflowCode(), instancePO.getWorkflowInstanceCode(), node.getWorkflowNodeCode(), WorkflowSendOaEventTypeEnum.APPROVAL_DONE, receiverCode);
+                flowEngineMqProducer.sendOaEvent(instancePO.getWorkflowCode(), instancePO.getWorkflowInstanceCode(), node.getWorkflowNodeCode(), WorkflowSendEventTypeEnum.APPROVAL_DONE, receiverCode);
 
             }
             if (finalNextNode != null) {
@@ -148,7 +142,7 @@ public abstract class AbstractWorkflowEngine implements WorkflowEngine {
     @Transactional(rollbackFor = Exception.class)
     public void rejectWorkflow(String workflowInstanceCode, String recipientCode, String approvalUserCode, String approvalUserName, String remark) {
         log.info("拒绝审批流程:workflowInstanceCode={},recipientCode={},approvalUserCode={},approvalUserName={},remark={}", workflowInstanceCode, recipientCode, approvalUserCode, approvalUserName, remark);
-        EmsWorkflowInstancePO instancePO = workflowInstanceService.getByInstanceCode(workflowInstanceCode);
+        WorkflowInstancePO instancePO = workflowInstanceService.getByInstanceCode(workflowInstanceCode);
         //更新当前审批事项
         nodeRecipientService.updateRecipientDealt(instancePO.getWorkflowInstanceCode(), recipientCode, approvalUserCode, approvalUserName, WorkflowStatusEnum.REJECTED, remark);
         //获取当前节点信息
@@ -171,7 +165,7 @@ public abstract class AbstractWorkflowEngine implements WorkflowEngine {
         }
         afterCommitExecutor.execute(() -> {
             log.info("审批流程:workflowInstanceCode={},nodeCode={},审批推送已办oa事件", workflowInstanceCode, instancePO.getCurrentSerialNum());
-            flowEngineMqProducer.sendOaEvent(instancePO.getWorkflowCode(), instancePO.getWorkflowInstanceCode(), node.getWorkflowNodeCode(), WorkflowSendOaEventTypeEnum.APPROVAL_DONE, approvalUserCode);
+            flowEngineMqProducer.sendOaEvent(instancePO.getWorkflowCode(), instancePO.getWorkflowInstanceCode(), node.getWorkflowNodeCode(), WorkflowSendEventTypeEnum.APPROVAL_DONE, approvalUserCode);
         });
     }
 
@@ -197,7 +191,7 @@ public abstract class AbstractWorkflowEngine implements WorkflowEngine {
     }
     /***********************辅助方法******************************/
 
-    private void updateNotDealtNodeToExpired(EmsWorkflowInstancePO instancePO, String workflowNodeCode, WorkflowStatusEnum invalid, String msg) {
+    private void updateNotDealtNodeToExpired(WorkflowInstancePO instancePO, String workflowNodeCode, WorkflowStatusEnum invalid, String msg) {
         log.info("更新剩余节点状态为已失效:workflowInstanceCode={},workflowNodeCode={},status={},msg={}", instancePO.getWorkflowInstanceCode(), workflowNodeCode, invalid, msg);
         WorkflowSnapshotDTO workflowSnapshotDTO = JSONObject.parseObject(instancePO.getWorkflowSnapshot(), WorkflowSnapshotDTO.class);
         List<WorkflowNodeDTO> workflowNodeDTOS = workflowSnapshotDTO.getWorkflowNodeList();
@@ -214,13 +208,13 @@ public abstract class AbstractWorkflowEngine implements WorkflowEngine {
         return Boolean.TRUE;
     }
 
-    protected String buildWorkflowSnapshot(EmsWorkflowPO workflowPO, List<EmsWorkflowNodePO> workflowNodePOList, Map<String, List<EmsWorkflowNodeRecipientPO>> nodeRecipientMap) {
+    protected String buildWorkflowSnapshot(WorkflowPO workflowPO, List<WorkflowNodePO> workflowNodePOList, Map<String, List<WorkflowNodeRecipientPO>> nodeRecipientMap) {
         log.info("构建工作流快照：{}", workflowPO);
         WorkflowSnapshotDTO workflowSnapshotDTO = new WorkflowSnapshotDTO();
         WorkflowDTO workflowDTO = BeanUtil.copyProperties(workflowPO, WorkflowDTO.class);
         workflowSnapshotDTO.setWorkflow(workflowDTO);
         List<WorkflowNodeDTO> workflowNodeDTOS = new ArrayList<>();
-        for (EmsWorkflowNodePO workflowNodePO : workflowNodePOList) {
+        for (WorkflowNodePO workflowNodePO : workflowNodePOList) {
             WorkflowNodeDTO workflowNodeDTO = BeanUtil.copyProperties(workflowNodePO, WorkflowNodeDTO.class);
             workflowNodeDTO.setNodeRecipientList(BeanUtil.copyToList(nodeRecipientMap.get(workflowNodeDTO.getWorkflowNodeCode()), WorkflowNodeRecipientDTO.class));
             workflowNodeDTOS.add(workflowNodeDTO);
@@ -229,7 +223,7 @@ public abstract class AbstractWorkflowEngine implements WorkflowEngine {
         return JSONObject.toJSONString(workflowSnapshotDTO);
     }
 
-    protected void setNodeRecipient(EmsWorkflowInstancePO instancePO, EmsWorkflowNodeRecipientPO nodeRecipientPO, EmsWorkflowInstanceNodeHierarchyPO instanceNodeHierarchyPO, Set<String> nodeApprovalUsers) {
+    protected void setNodeRecipient(WorkflowInstancePO instancePO, WorkflowNodeRecipientPO nodeRecipientPO, WorkflowInstanceNodeHierarchyPO instanceNodeHierarchyPO, Set<String> nodeApprovalUsers) {
         log.info("设置节点接收者：{}", nodeRecipientPO);
         //ApprovalRuleTypeEnum approvalRuleTypeEnum = ApprovalRuleTypeEnum.getByCode(nodeRecipientPO.getApprovalRuleType());
         //BusinessAssert.isTrue(approvalRuleTypeEnum != null, FlowErrorEnum.APPROVAL_RULE_NOT_EXIST, "审批规则不存在");
@@ -245,7 +239,6 @@ public abstract class AbstractWorkflowEngine implements WorkflowEngine {
         }
         BusinessParam businessParam = new BusinessParam();
         businessParam.setSubmitUserCode(instancePO.getSubmitUserCode());
-        businessParam.setOrganizationCode(instancePO.getAssociationCode());
         businessParam.setBusinessCode(instancePO.getBusinessCode());
         businessParam.setBusinessType(instancePO.getBusinessType());
         String[] paramValues;
@@ -275,7 +268,7 @@ public abstract class AbstractWorkflowEngine implements WorkflowEngine {
     private boolean nodeCouldPass(String workflowInstanceCode, WorkflowNodeDTO node) {
         log.info("判断节点是否能通过:workflowInstanceCode={},nodeCode={}", workflowInstanceCode, node.getWorkflowNodeCode());
         //获取节点审批事项列表
-        List<EmsWorkflowInstanceNodeRecipientPO> nodeRecipientPOList = nodeRecipientService.getByInstanceAndNodeCode(workflowInstanceCode, node.getWorkflowNodeCode());
+        List<WorkflowInstanceNodeRecipientPO> nodeRecipientPOList = nodeRecipientService.getByInstanceAndNodeCode(workflowInstanceCode, node.getWorkflowNodeCode());
         switch (WorkflowApprovalMethodEnum.getByCode(node.getApprovalMethod())) {
             case ANY_ONE:
                 return nodeRecipientPOList.stream().anyMatch(nodeRecipientPO -> nodeRecipientPO.getStatus().equals(WorkflowStatusEnum.APPROVED.getCode()));
@@ -296,9 +289,9 @@ public abstract class AbstractWorkflowEngine implements WorkflowEngine {
      * @param instancePO     流程实例（用于构建评估上下文）
      * @return 满足条件返回节点，不满足返回null
      */
-    protected Boolean evaluateNodeCondition(EmsWorkflowNodePO workflowNodePO,
+    protected Boolean evaluateNodeCondition(WorkflowNodePO workflowNodePO,
                                             WorkflowConditionGroupPO groupPO,
-                                            EmsWorkflowInstancePO instancePO) {
+                                            WorkflowInstancePO instancePO) {
         if (workflowNodePO == null) {
             return Boolean.FALSE;
         }
@@ -345,8 +338,8 @@ public abstract class AbstractWorkflowEngine implements WorkflowEngine {
      * @param instancePO     流程实例
      * @return 满足条件的下一节点
      */
-    protected EmsWorkflowNodePO evaluateNextNode(EmsWorkflowNodePO workflowNodePO,
-                                                 EmsWorkflowInstancePO instancePO) {
+    protected WorkflowNodePO evaluateNextNode(WorkflowNodePO workflowNodePO,
+                                              WorkflowInstancePO instancePO) {
         return workflowNodePO;
     }
 
@@ -356,7 +349,7 @@ public abstract class AbstractWorkflowEngine implements WorkflowEngine {
      * @param instancePO 流程实例
      * @return 条件评估上下文
      */
-    protected ConditionEvaluator.ConditionContext buildConditionContext(EmsWorkflowInstancePO instancePO) {
+    protected ConditionEvaluator.ConditionContext buildConditionContext(WorkflowInstancePO instancePO) {
         ConditionEvaluator.ConditionContext context = new ConditionEvaluator.ConditionContext();
         if (instancePO == null) {
             return context;
@@ -366,7 +359,6 @@ public abstract class AbstractWorkflowEngine implements WorkflowEngine {
         context.setBusinessType(instancePO.getBusinessType());
         context.setWorkflowInstanceCode(instancePO.getWorkflowInstanceCode());
         context.setSubmitterCode(instancePO.getSubmitUserCode());
-        context.setBizOrganizationCode(instancePO.getAssociationCode());
         // 解析业务快照
         if (ObjectUtil.isNotEmpty(instancePO.getBusinessSnapshot())) {
             try {
@@ -380,11 +372,11 @@ public abstract class AbstractWorkflowEngine implements WorkflowEngine {
     }
     // ==================== 快照读取工具 ====================
 
-    protected WorkflowSnapshotDTO getSnapshot(EmsWorkflowInstancePO instancePO) {
+    protected WorkflowSnapshotDTO getSnapshot(WorkflowInstancePO instancePO) {
         return JSONObject.parseObject(instancePO.getWorkflowSnapshot(), WorkflowSnapshotDTO.class);
     }
 
-    protected List<WorkflowNodeDTO> getSnapshotNodes(EmsWorkflowInstancePO instancePO) {
+    protected List<WorkflowNodeDTO> getSnapshotNodes(WorkflowInstancePO instancePO) {
         return getSnapshot(instancePO).getWorkflowNodeList();
     }
 }

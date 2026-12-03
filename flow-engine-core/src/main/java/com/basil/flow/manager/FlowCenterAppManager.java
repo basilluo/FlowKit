@@ -15,8 +15,7 @@ import com.basil.flow.api.account.AccountDTO;
 import com.basil.flow.api.account.AccountQueryService;
 import com.basil.flow.api.dto.WorkflowInstanceCreateDTO;
 import com.basil.flow.model.po.*;
-import com.basil.flow.service.workflow.*;
-import com.basil.flow.common.enums.*;
+import com.basil.flow.service.*;
 import com.basil.flow.common.util.ListToPageUtil;
 import com.basil.flow.core.GraphWorkflowEngine;
 import com.basil.flow.core.SerialWorkflowEngine;
@@ -28,13 +27,11 @@ import com.basil.flow.model.dataObject.workflow.ReplaceApprovalUserDO;
 import com.basil.flow.model.dataObject.workflow.WorkflowApprovalListDO;
 import com.basil.flow.model.dataObject.workflow.WorkflowBusinessDO;
 import com.basil.flow.model.dto.WorkflowApprovalListParamDTO;
-import com.basil.flow.model.po.*;
 import com.basil.flow.model.vo.workflow.WorkflowBusinessDetailVO;
 import com.basil.flow.model.vo.workflow.WorkflowInstanceVO;
 import com.basil.flow.model.vo.workflow.WorkflowRecordNodeApproveVO;
 import com.basil.flow.model.vo.workflow.WorkflowRecordNodeVO;
 import com.basil.flow.mq.producer.FlowEngineMqProducer;
-import com.basil.flow.service.workflow.*;
 import com.basil.flow.common.permission.User;
 import lombok.extern.slf4j.Slf4j;
 
@@ -49,27 +46,25 @@ import java.util.stream.Collectors;
 @Slf4j
 public class FlowCenterAppManager {
     @Resource
-    private EmsWorkflowInstanceNodeService workflowInstanceNodeService;
+    private WorkflowInstanceNodeService workflowInstanceNodeService;
     @Resource
-    private EmsWorkflowInstanceNodeRecipientService instanceNodeRecipientService;
+    private WorkflowInstanceNodeRecipientService instanceNodeRecipientService;
     @Resource
     private AfterCommitExecutor afterCommitExecutor;
     @Resource
     private FlowEngineMqProducer flowEngineMqProducer;
     @Resource
-    private EmsWorkflowInstanceNodeHierarchyService instanceNodeHierarchyService;
+    private WorkflowInstanceNodeHierarchyService instanceNodeHierarchyService;
     @Resource
-    private EmsWorkflowInstanceService workflowInstanceService;
+    private WorkflowInstanceService workflowInstanceService;
     @Resource
-    private EmsWorkflowService workflowService;
+    private WorkflowService workflowService;
     @Resource
     private SerialWorkflowEngine serialWorkflowEngine;
     @Resource
     private GraphWorkflowEngine graphWorkflowEngine;
     @Resource
-    private EmsWorkflowDistributeService workflowDistributeService;
-    @Resource
-    private EmsWorkflowNotifyRecordService instanceNotifyRecordService;
+    private WorkflowNotifyRecordService instanceNotifyRecordService;
 
     /**
      * 流程中心-查询所有审批中的工作流
@@ -78,12 +73,11 @@ public class FlowCenterAppManager {
         log.info("WorkflowManagerAppManager-getWorkflowInstanceList：workflowApprovalListDO={}", workflowApprovalListDO);
         List<WorkflowInstanceVO> workflowInstanceVOS = new java.util.ArrayList<>();
         WorkflowApprovalListParamDTO paramDTO = BeanUtil.copyProperties(workflowApprovalListDO, WorkflowApprovalListParamDTO.class);
-        paramDTO.setBusinessTypeList(BusinessTypeEnum.getByType(workflowApprovalListDO.getWorkflowType()));
-        List<EmsWorkflowInstancePO> instancePOList = workflowInstanceService.getAllInstanceList(paramDTO);
+        List<WorkflowInstancePO> instancePOList = workflowInstanceService.getAllInstanceList(paramDTO);
         log.info("非超管账户，数据权限过滤,过滤前数据量={}", instancePOList.size());
 
         //获取当前账户的数据权限
-        List<String> submitAccountList = instancePOList.stream().map(EmsWorkflowInstancePO::getSubmitUserCode).collect(Collectors.toList());
+        List<String> submitAccountList = instancePOList.stream().map(WorkflowInstancePO::getSubmitUserCode).collect(Collectors.toList());
         submitAccountList = submitAccountList.stream().distinct().collect(Collectors.toList());
         AccountQueryService accountQueryService = SpringUtil.getBean(AccountQueryService.class);
         List<AccountDTO> accountList = accountQueryService.listAccountsByCodes(submitAccountList);
@@ -93,16 +87,16 @@ public class FlowCenterAppManager {
         //查询审批中的流程实例列表
 
         //获取流程名称
-        List<String> workflowCodes = instancePOList.stream().map(EmsWorkflowInstancePO::getWorkflowCode).collect(Collectors.toList());
-        List<EmsWorkflowPO> workflowList = workflowService.getWorkflowList(workflowCodes);
-        Map<String, String> workflowNameMap = workflowList.stream().collect(Collectors.toMap(EmsWorkflowPO::getWorkflowCode, EmsWorkflowPO::getWorkflowName));
+        List<String> workflowCodes = instancePOList.stream().map(WorkflowInstancePO::getWorkflowCode).collect(Collectors.toList());
+        List<WorkflowPO> workflowList = workflowService.getWorkflowList(workflowCodes);
+        Map<String, String> workflowNameMap = workflowList.stream().collect(Collectors.toMap(WorkflowPO::getWorkflowCode, WorkflowPO::getWorkflowName));
         //获取当前处理人信息
-        List<String> instanceCodes = instancePOList.stream().map(EmsWorkflowInstancePO::getWorkflowInstanceCode).collect(Collectors.toList());
-        List<EmsWorkflowInstanceNodeRecipientPO> allRecipients = instanceNodeRecipientService.getByInstanceCodeList(instanceCodes);
+        List<String> instanceCodes = instancePOList.stream().map(WorkflowInstancePO::getWorkflowInstanceCode).collect(Collectors.toList());
+        List<WorkflowInstanceNodeRecipientPO> allRecipients = instanceNodeRecipientService.getByInstanceCodeList(instanceCodes);
         Map<String, List<SimpleAccount>> instanceApproverMap = allRecipients.stream()
                 .filter(r -> WorkflowStatusEnum.APPROVING.getCode().equals(r.getStatus()))
                 .collect(Collectors.groupingBy(
-                        EmsWorkflowInstanceNodeRecipientPO::getWorkflowInstanceCode,
+                        WorkflowInstanceNodeRecipientPO::getWorkflowInstanceCode,
                         Collectors.mapping(r -> {
                             SimpleAccount vo = new SimpleAccount();
                             vo.setAccountCode(r.getApprovalUserCode());
@@ -113,13 +107,13 @@ public class FlowCenterAppManager {
         Map<String, String> instanceCurrentNodeMap = allRecipients.stream()
                 .filter(r -> WorkflowStatusEnum.APPROVING.getCode().equals(r.getStatus()))
                 .collect(Collectors.toMap(
-                        EmsWorkflowInstanceNodeRecipientPO::getWorkflowInstanceCode,
-                        EmsWorkflowInstanceNodeRecipientPO::getWorkflowNodeCode
+                        WorkflowInstanceNodeRecipientPO::getWorkflowInstanceCode,
+                        WorkflowInstanceNodeRecipientPO::getWorkflowNodeCode
                         , (v1, v2) -> v1));
 
-        List<EmsWorkflowInstanceNodePO> instanceNodePOS = workflowInstanceNodeService.getApprovingByInstanceCodeList(instanceCodes);
-        Map<String, EmsWorkflowInstanceNodePO> instanceNodeMap = instanceNodePOS.stream().collect(Collectors.toMap(EmsWorkflowInstanceNodePO::getWorkflowInstanceCode, v -> v));
-        for (EmsWorkflowInstancePO instancePO : instancePOList) {
+        List<WorkflowInstanceNodePO> instanceNodePOS = workflowInstanceNodeService.getApprovingByInstanceCodeList(instanceCodes);
+        Map<String, WorkflowInstanceNodePO> instanceNodeMap = instanceNodePOS.stream().collect(Collectors.toMap(WorkflowInstanceNodePO::getWorkflowInstanceCode, v -> v));
+        for (WorkflowInstancePO instancePO : instancePOList) {
             WorkflowInstanceVO vo = new WorkflowInstanceVO();
             vo.setWorkflowInstanceCode(instancePO.getWorkflowInstanceCode());
             vo.setWorkflowInstanceNodeCode(instanceCurrentNodeMap.get(instancePO.getWorkflowInstanceCode()));
@@ -131,7 +125,7 @@ public class FlowCenterAppManager {
             vo.setSubmitUserCode(instancePO.getSubmitUserCode());
             vo.setWorkflowInstanceStatus(instancePO.getStatus());
             vo.setCurrentDealUser(instanceApproverMap.getOrDefault(instancePO.getWorkflowInstanceCode(), Collections.emptyList()));
-            EmsWorkflowInstanceNodePO instanceNodePO = instanceNodeMap.get(instancePO.getWorkflowInstanceCode());
+            WorkflowInstanceNodePO instanceNodePO = instanceNodeMap.get(instancePO.getWorkflowInstanceCode());
             if (instanceNodePO != null) {
                 vo.setWaitTime(calculateWaitTime(instanceNodePO.getNodeArrivalTime()));
             }
@@ -180,17 +174,17 @@ public class FlowCenterAppManager {
     public void replaceApprovalUser(ReplaceApprovalUserDO param, User user) {
         log.info("WorkflowManagerAppManager-replaceApprovalUser：param={}", param);
         //校验当前实例状态
-        EmsWorkflowInstancePO instancePO = workflowInstanceService.getByInstanceCode(param.getWorkflowInstanceCode());
+        WorkflowInstancePO instancePO = workflowInstanceService.getByInstanceCode(param.getWorkflowInstanceCode());
         BusinessAssert.isTrue(WorkflowStatusEnum.APPROVING.getCode().equals(instancePO.getStatus()),
                 FlowErrorEnum.WORKFLOW_INSTANCE_STATUS_ERROR);
         //校验原审批人和新审批人不一致
         BusinessAssert.isTrue(!Objects.equals(param.getOldApproveUserCode(), param.getNewApproveUserCode()),
                 FlowErrorEnum.RECIPIENT_REPLACE_NO_CHANGE_ERROR);
         //查询节点下所有审批人
-        List<EmsWorkflowInstanceNodeRecipientPO> recipientList = instanceNodeRecipientService.getByInstanceAndNodeCode(
+        List<WorkflowInstanceNodeRecipientPO> recipientList = instanceNodeRecipientService.getByInstanceAndNodeCode(
                 param.getWorkflowInstanceCode(), param.getWorkflowInstanceNodeCode());
         //找到原审批人
-        EmsWorkflowInstanceNodeRecipientPO recipient = recipientList.stream()
+        WorkflowInstanceNodeRecipientPO recipient = recipientList.stream()
                 .filter(r -> param.getOldApproveUserCode().equals(r.getApprovalUserCode()))
                 .findFirst().orElse(null);
         BusinessAssert.notNull(recipient, FlowErrorEnum.WORKFLOW_INSTANCE_NODE_RECIPIENT_NOT_EXIST);
@@ -215,16 +209,16 @@ public class FlowCenterAppManager {
         afterCommitExecutor.execute(() -> {
             log.info("WorkflowManagerAppManager-replaceApprovalUser：推送oa消息");
             //推送原审批人oa已办消息
-            flowEngineMqProducer.sendOaEvent(instancePO.getWorkflowCode(), instancePO.getWorkflowInstanceCode(), null, WorkflowSendOaEventTypeEnum.APPROVAL_DONE, param.getOldApproveUserCode());
+            flowEngineMqProducer.sendOaEvent(instancePO.getWorkflowCode(), instancePO.getWorkflowInstanceCode(), null, WorkflowSendEventTypeEnum.APPROVAL_DONE, param.getOldApproveUserCode());
             //推送新审批人oa待办消息
-            flowEngineMqProducer.sendOaEvent(instancePO.getWorkflowCode(), instancePO.getWorkflowInstanceCode(), null, WorkflowSendOaEventTypeEnum.APPROVAL_TODO, param.getNewApproveUserCode());
+            flowEngineMqProducer.sendOaEvent(instancePO.getWorkflowCode(), instancePO.getWorkflowInstanceCode(), null, WorkflowSendEventTypeEnum.APPROVAL_TODO, param.getNewApproveUserCode());
 
         });
     }
 
     private void updateInstanceNodeHierarchy(String workflowInstanceCode, String hierarchyCode, String oldApproveUserCode, String newApproveUserCode, User user) {
         log.info("WorkflowManagerAppManager-updateInstanceNodeHierarchy：workflowInstanceCode={},hierarchyCode={},oldApproveUserCode={},newApproveUserCode={}", workflowInstanceCode, hierarchyCode, oldApproveUserCode, newApproveUserCode);
-        EmsWorkflowInstanceNodeHierarchyPO hierarchyPo = instanceNodeHierarchyService.getByInstanceAndHierarchyCode(workflowInstanceCode, hierarchyCode);
+        WorkflowInstanceNodeHierarchyPO hierarchyPo = instanceNodeHierarchyService.getByInstanceAndHierarchyCode(workflowInstanceCode, hierarchyCode);
         String approveUserCode = hierarchyPo.getApprovalUserCode();
         if (approveUserCode.contains(oldApproveUserCode)) {
             log.info("WorkflowManagerAppManager-updateInstanceNodeHierarchy：替换审批人审批层次");
@@ -240,13 +234,13 @@ public class FlowCenterAppManager {
     public String createInstance(WorkflowInstanceCreateDTO createDTO) {
         log.info("WorkflowManagerAppManager-createInstance：createDTO={}", createDTO);
         // 1. 查找流程定义
-        EmsWorkflowPO workflowPO;
+        WorkflowPO workflowPO;
         if (ObjectUtil.isNotEmpty(createDTO.getWorkflowCode())) {
             workflowPO = workflowService.getByWorkflowCode(createDTO.getWorkflowCode());
         } else {
-            EmsWorkflowDistributePO workflowDistributePO = workflowDistributeService.getByBusinessTypeAndOrgCode(createDTO.getBusinessType(), createDTO.getCompanyCode());
-            BusinessAssert.isTrue(workflowDistributePO != null, FlowErrorEnum.WORKFLOW_NOT_EXIST);
-            workflowPO = workflowService.getByWorkflowCode(workflowDistributePO.getWorkflowCode());
+            //无指定工作流，使用默认流程
+            log.info("WorkflowManagerAppManager-createInstance：无指定工作流，使用默认流程");
+            workflowPO = workflowService.getDefaultWorkflow();
         }
         if (workflowPO == null) {
             throw new AppException(FlowErrorEnum.WORKFLOW_NOT_EXIST);
@@ -275,18 +269,18 @@ public class FlowCenterAppManager {
     public WorkflowBusinessDetailVO getBusinessDocWorkflowDetail(WorkflowBusinessDO workflowBusinessDO) {
         log.info("WorkflowManagerAppManager-getBusinessDocWorkflowDetail:workflowBusinessDO={}", workflowBusinessDO);
         WorkflowBusinessDetailVO workflowBusinessDetailVO = new WorkflowBusinessDetailVO();
-        EmsWorkflowInstancePO instancePO = workflowInstanceService.getByInstanceBusinessCode(workflowBusinessDO.getWorkflowInstanceCode());
+        WorkflowInstancePO instancePO = workflowInstanceService.getByInstanceBusinessCode(workflowBusinessDO.getWorkflowInstanceCode());
         BusinessAssert.notNull(instancePO, FlowErrorEnum.WORKFLOW_BUSINESS_DOC_NOT_EXIST);
         //获取流程中所有参与人员编码信息
         List<String> instanceUserCodeList = new ArrayList<>();
-        List<EmsWorkflowInstanceNodeRecipientPO> recipientPoList = instanceNodeRecipientService.getByInstanceCode(workflowBusinessDO.getWorkflowInstanceCode());
+        List<WorkflowInstanceNodeRecipientPO> recipientPoList = instanceNodeRecipientService.getByInstanceCode(workflowBusinessDO.getWorkflowInstanceCode());
         instanceUserCodeList.add(instancePO.getSubmitUserCode());
         if (ObjectUtil.isNotEmpty(recipientPoList)) {
-            instanceUserCodeList.addAll(recipientPoList.stream().map(EmsWorkflowInstanceNodeRecipientPO::getApprovalUserCode).collect(Collectors.toList()));
+            instanceUserCodeList.addAll(recipientPoList.stream().map(WorkflowInstanceNodeRecipientPO::getApprovalUserCode).collect(Collectors.toList()));
         }
-        List<EmsWorkflowNotifyRecordPO> instanceNotifyRecordPOList = instanceNotifyRecordService.getByInstanceCode(workflowBusinessDO.getWorkflowInstanceCode());
+        List<WorkflowNotifyRecordPO> instanceNotifyRecordPOList = instanceNotifyRecordService.getByInstanceCode(workflowBusinessDO.getWorkflowInstanceCode());
         if (ObjectUtil.isNotEmpty(instanceNotifyRecordPOList)) {
-            instanceUserCodeList.addAll(instanceNotifyRecordPOList.stream().map(EmsWorkflowNotifyRecordPO::getNotifyUserCode).collect(Collectors.toList()));
+            instanceUserCodeList.addAll(instanceNotifyRecordPOList.stream().map(WorkflowNotifyRecordPO::getNotifyUserCode).collect(Collectors.toList()));
         }
 //        //如果需要控制查看权限的，需要校验查看人是否在流程中
 //        if (workflowBusinessDO.getNeedViewAuth()) {
@@ -314,23 +308,23 @@ public class FlowCenterAppManager {
     private List<WorkflowRecordNodeVO> getDocWorkflowApproveList(String workflowInstanceCode, String businessCode, String businessType) {
         log.info("WorkflowManagerAppManager-getDocWorkflowApproveList:workflowInstanceCode={}，businessCode={}，businessType={}", workflowInstanceCode, businessCode, businessType);
         //查询业务单据所有流程实例中的审批层次
-        EmsWorkflowInstancePO instancePO = workflowInstanceService.getByInstanceBusinessCode(workflowInstanceCode);
+        WorkflowInstancePO instancePO = workflowInstanceService.getByInstanceBusinessCode(workflowInstanceCode);
         if (ObjectUtil.isEmpty(instancePO)) {
             return Collections.emptyList();
         }
 
         //查询实例审批节点
-        List<EmsWorkflowInstanceNodePO> instanceNodePOS = workflowInstanceNodeService.getByInstanceCode(instancePO.getWorkflowInstanceCode());
+        List<WorkflowInstanceNodePO> instanceNodePOS = workflowInstanceNodeService.getByInstanceCode(instancePO.getWorkflowInstanceCode());
         //查询节点审批人
-        List<EmsWorkflowInstanceNodeHierarchyPO> instanceNodeHierarchyPOList = instanceNodeHierarchyService.getByInstanceCode(instancePO.getWorkflowInstanceCode());
-        Map<String, List<EmsWorkflowInstanceNodeHierarchyPO>> nodeHierarchyPOMap = instanceNodeHierarchyPOList.stream().collect(Collectors.groupingBy(EmsWorkflowInstanceNodeHierarchyPO::getWorkflowNodeCode));
+        List<WorkflowInstanceNodeHierarchyPO> instanceNodeHierarchyPOList = instanceNodeHierarchyService.getByInstanceCode(instancePO.getWorkflowInstanceCode());
+        Map<String, List<WorkflowInstanceNodeHierarchyPO>> nodeHierarchyPOMap = instanceNodeHierarchyPOList.stream().collect(Collectors.groupingBy(WorkflowInstanceNodeHierarchyPO::getWorkflowNodeCode));
         //查询节点审批人审批状态
-        List<EmsWorkflowInstanceNodeRecipientPO> instanceNodeRecipientPOList = instanceNodeRecipientService.getByInstanceCode(instancePO.getWorkflowInstanceCode());
-        Map<String, List<EmsWorkflowInstanceNodeRecipientPO>> nodeRecipientPOMap = instanceNodeRecipientPOList.stream().collect(Collectors.groupingBy(EmsWorkflowInstanceNodeRecipientPO::getWorkflowNodeCode));
+        List<WorkflowInstanceNodeRecipientPO> instanceNodeRecipientPOList = instanceNodeRecipientService.getByInstanceCode(instancePO.getWorkflowInstanceCode());
+        Map<String, List<WorkflowInstanceNodeRecipientPO>> nodeRecipientPOMap = instanceNodeRecipientPOList.stream().collect(Collectors.groupingBy(WorkflowInstanceNodeRecipientPO::getWorkflowNodeCode));
         //构建审批节点记录信息
         List<WorkflowRecordNodeVO> workflowRecordNodeVOList = new java.util.ArrayList<>();
         Map<String, String> nodeNameMap = getInstanceNodeNameMap(instancePO.getWorkflowSnapshot());
-        for (EmsWorkflowInstanceNodePO instanceNodePO : instanceNodePOS) {
+        for (WorkflowInstanceNodePO instanceNodePO : instanceNodePOS) {
             if (WorkflowStatusEnum.INVALID.getCode().equals(instanceNodePO.getNodeStatus()) && !WorkflowNodeTypeEnum.END.getCode().equals(instanceNodePO.getNodeType())) {
                 continue;
             }
@@ -355,15 +349,15 @@ public class FlowCenterAppManager {
         return workflowRecordNodeVOList;
     }
 
-    private List<WorkflowRecordNodeApproveVO> getNodeApproveVOList(EmsWorkflowInstanceNodePO instanceNodePO, List<EmsWorkflowInstanceNodeHierarchyPO> nodeHierarchyPOList, List<EmsWorkflowInstanceNodeRecipientPO> nodeRecipientPOList) {
+    private List<WorkflowRecordNodeApproveVO> getNodeApproveVOList(WorkflowInstanceNodePO instanceNodePO, List<WorkflowInstanceNodeHierarchyPO> nodeHierarchyPOList, List<WorkflowInstanceNodeRecipientPO> nodeRecipientPOList) {
         log.info("WorkflowManagerAppManager-getNodeApproveVOList:instanceNodePO={},nodeHierarchyPOList={},nodeRecipientPOList={}", instanceNodePO, nodeHierarchyPOList, nodeRecipientPOList);
         List<WorkflowRecordNodeApproveVO> workflowRecordNodeApproveVOList = new ArrayList<>();
-        Map<String, List<EmsWorkflowInstanceNodeRecipientPO>> nodeRecipientPOMap = nodeRecipientPOList.stream().collect(Collectors.groupingBy(EmsWorkflowInstanceNodeRecipientPO::getHierarchyCode));
+        Map<String, List<WorkflowInstanceNodeRecipientPO>> nodeRecipientPOMap = nodeRecipientPOList.stream().collect(Collectors.groupingBy(WorkflowInstanceNodeRecipientPO::getHierarchyCode));
         List<String> userCodeList = new java.util.ArrayList<>();
-        for (EmsWorkflowInstanceNodeHierarchyPO nodeHierarchyPO : nodeHierarchyPOList) {
+        for (WorkflowInstanceNodeHierarchyPO nodeHierarchyPO : nodeHierarchyPOList) {
             if (StrUtil.isEmpty(nodeHierarchyPO.getApprovalUserCode())) {
                 //如果审批层次表审批人为空，系统会自动审批通过，且审批人为”系统“
-                EmsWorkflowInstanceNodeRecipientPO nodeHirRecipientPO = CollUtil.getFirst(nodeRecipientPOMap.getOrDefault(nodeHierarchyPO.getHierarchyCode(), Collections.emptyList()));
+                WorkflowInstanceNodeRecipientPO nodeHirRecipientPO = CollUtil.getFirst(nodeRecipientPOMap.getOrDefault(nodeHierarchyPO.getHierarchyCode(), Collections.emptyList()));
                 WorkflowRecordNodeApproveVO workflowRecordNodeApproveVO = new WorkflowRecordNodeApproveVO();
                 //找到审批层次对应的审批事项
                 if (nodeHirRecipientPO != null) {
@@ -380,12 +374,12 @@ public class FlowCenterAppManager {
             }
             List<String> approvalUserCodeList = Arrays.asList(nodeHierarchyPO.getApprovalUserCode().split(","));
             userCodeList.addAll(approvalUserCodeList);
-            List<EmsWorkflowInstanceNodeRecipientPO> nodeHirRecipientPOList = nodeRecipientPOMap.getOrDefault(nodeHierarchyPO.getHierarchyCode(), Collections.emptyList());
-            Map<String, EmsWorkflowInstanceNodeRecipientPO> nodeHirRecipientPOMap = nodeHirRecipientPOList.stream().collect(Collectors.toMap(EmsWorkflowInstanceNodeRecipientPO::getApprovalUserCode, nodeHirRecipientPO -> nodeHirRecipientPO, (k1, k2) -> k1));
+            List<WorkflowInstanceNodeRecipientPO> nodeHirRecipientPOList = nodeRecipientPOMap.getOrDefault(nodeHierarchyPO.getHierarchyCode(), Collections.emptyList());
+            Map<String, WorkflowInstanceNodeRecipientPO> nodeHirRecipientPOMap = nodeHirRecipientPOList.stream().collect(Collectors.toMap(WorkflowInstanceNodeRecipientPO::getApprovalUserCode, nodeHirRecipientPO -> nodeHirRecipientPO, (k1, k2) -> k1));
             for (String approvalUserCode : approvalUserCodeList) {
                 WorkflowRecordNodeApproveVO workflowRecordNodeApproveVO = new WorkflowRecordNodeApproveVO();
                 workflowRecordNodeApproveVO.setWorkflowNodeApprovalUserCode(approvalUserCode);
-                EmsWorkflowInstanceNodeRecipientPO approveRecipientPO = nodeHirRecipientPOMap.get(approvalUserCode);
+                WorkflowInstanceNodeRecipientPO approveRecipientPO = nodeHirRecipientPOMap.get(approvalUserCode);
                 if (approveRecipientPO != null) {
                     log.info("WorkflowManagerAppManager-getNodeApproveVOList-设置节点审批人:approveRecipientPO={}", approveRecipientPO);
                     //如果存在审批事项，就重新更新状态

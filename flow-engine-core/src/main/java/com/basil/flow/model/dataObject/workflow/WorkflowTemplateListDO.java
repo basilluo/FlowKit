@@ -22,9 +22,4 @@ public class WorkflowTemplateListDO extends PageQuery {
      * 状态筛选 1=启用 0=禁用
      */
     private Integer status;
-
-    /**
-     * 业务类型筛选（通过 distribute 关联）
-     */
-    private String businessType;
 }

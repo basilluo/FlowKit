@@ -9,17 +9,15 @@ import com.basil.flow.api.account.AccountDTO;
 import com.basil.flow.api.account.AccountQueryService;
 import com.basil.flow.common.constants.CommonConstant;
 import com.basil.flow.common.enums.*;
-import com.basil.flow.service.workflow.EmsWorkflowInstanceNodeRecipientService;
-import com.basil.flow.service.workflow.EmsWorkflowInstanceNodeService;
-import com.basil.flow.service.workflow.EmsWorkflowInstanceService;
-import com.basil.flow.common.enums.*;
+import com.basil.flow.service.WorkflowInstanceNodeRecipientService;
+import com.basil.flow.service.WorkflowInstanceNodeService;
+import com.basil.flow.service.WorkflowInstanceService;
 import com.basil.flow.model.WorkflowNodeDTO;
 import com.basil.flow.model.WorkflowSnapshotDTO;
-import com.basil.flow.model.po.EmsWorkflowInstanceNodeHierarchyPO;
-import com.basil.flow.model.po.EmsWorkflowInstanceNodeRecipientPO;
-import com.basil.flow.model.po.EmsWorkflowInstancePO;
+import com.basil.flow.model.po.WorkflowInstanceNodeHierarchyPO;
+import com.basil.flow.model.po.WorkflowInstanceNodeRecipientPO;
+import com.basil.flow.model.po.WorkflowInstancePO;
 import com.basil.flow.mq.producer.FlowEngineMqProducer;
-import com.basil.flow.service.workflow.*;
 import com.basil.flow.common.permission.UserContext;
 import com.basil.flow.common.redis.SequenceGenerator;
 import lombok.extern.slf4j.Slf4j;
@@ -43,13 +41,13 @@ import java.util.stream.Collectors;
 @Component
 public abstract class AbstractWorkflowNodeStrategy implements WorkflowNode, InitializingBean {
     @Resource
-    private EmsWorkflowInstanceNodeService workflowInstanceNodeService;
+    private WorkflowInstanceNodeService workflowInstanceNodeService;
     @Resource
-    private EmsWorkflowInstanceNodeRecipientService nodeRecipientService;
+    private WorkflowInstanceNodeRecipientService nodeRecipientService;
     @Resource
     private SequenceGenerator sequenceGenerator;
     @Resource
-    private EmsWorkflowInstanceService workflowInstanceService;
+    private WorkflowInstanceService workflowInstanceService;
     @Resource
     private FlowEngineMqProducer flowEngineMqProducer;
     @Resource
@@ -74,7 +72,7 @@ public abstract class AbstractWorkflowNodeStrategy implements WorkflowNode, Init
      * @param node       节点信息
      * @param instancePO
      */
-    public abstract void doExecute(EmsWorkflowInstancePO instancePO, WorkflowNodeDTO node);
+    public abstract void doExecute(WorkflowInstancePO instancePO, WorkflowNodeDTO node);
 
     /**
      * 执行
@@ -83,7 +81,7 @@ public abstract class AbstractWorkflowNodeStrategy implements WorkflowNode, Init
      * @param instancePO
      */
     @Override
-    public void execute(EmsWorkflowInstancePO instancePO, WorkflowNodeDTO node) {
+    public void execute(WorkflowInstancePO instancePO, WorkflowNodeDTO node) {
         WorkflowNodeDTO currentNode = node;
         while (currentNode != null) {
             log.info("执行节点:instancePO={},node={}", instancePO, currentNode);
@@ -115,7 +113,7 @@ public abstract class AbstractWorkflowNodeStrategy implements WorkflowNode, Init
      * @param instancePO
      */
     @Override
-    public void beforeExecute(EmsWorkflowInstancePO instancePO, WorkflowNodeDTO node) {
+    public void beforeExecute(WorkflowInstancePO instancePO, WorkflowNodeDTO node) {
         log.info("节点前置执行完成:instancePO={},node={}", instancePO, node);
         //更新实例节点状态为审批中
         workflowInstanceNodeService.updateStatus(instancePO.getWorkflowInstanceCode(), node.getWorkflowNodeCode(), WorkflowStatusEnum.APPROVING, DateUtil.date(), null);
@@ -128,7 +126,7 @@ public abstract class AbstractWorkflowNodeStrategy implements WorkflowNode, Init
      * @param instancePO
      */
     @Override
-    public void afterExecute(EmsWorkflowInstancePO instancePO, WorkflowNodeDTO node) {
+    public void afterExecute(WorkflowInstancePO instancePO, WorkflowNodeDTO node) {
         log.info("节点后置执行完成:instancePO={},node={}", instancePO, node);
     }
 
@@ -140,20 +138,19 @@ public abstract class AbstractWorkflowNodeStrategy implements WorkflowNode, Init
      * @return
      */
     @Override
-    public WorkflowNodeDTO getNextNode(EmsWorkflowInstancePO instancePO, String workflowNodeCode) {
+    public WorkflowNodeDTO getNextNode(WorkflowInstancePO instancePO, String workflowNodeCode) {
         log.info("获取下一个节点:instancePO={},workflowNodeCode={}", instancePO, workflowNodeCode);
         List<WorkflowNodeDTO> workflowNodeDTOS = JSONUtil.toBean(instancePO.getWorkflowSnapshot(), WorkflowSnapshotDTO.class).getWorkflowNodeList();
         //取节点列表中节点中当前节点之后的最小节点
         return workflowNodeDTOS.stream().filter(node -> node.getSerialNum() > instancePO.getCurrentSerialNum()).min(Comparator.comparing(WorkflowNodeDTO::getSerialNum)).orElse(null);
     }
 
-    protected void createInstanceNodeNoApproveRecipient(String workflowInstanceCode, String associationCode, WorkflowNodeDTO workflowNodeDTO, List<EmsWorkflowInstanceNodeHierarchyPO> noApproveNodeHierarchyList) {
-        log.info("创建审批流程无审批人自动通过的审批事项信息:workflowInstanceCode={},associationCode={},workflowNodeCode={},noApproveNodeHierarchyList={}", workflowInstanceCode, associationCode, workflowNodeDTO.getWorkflowNodeCode(), noApproveNodeHierarchyList);
-        List<EmsWorkflowInstanceNodeRecipientPO> instanceNodeRecipientPOList = new java.util.ArrayList<>();
+    protected void createInstanceNodeNoApproveRecipient(String workflowInstanceCode, WorkflowNodeDTO workflowNodeDTO, List<WorkflowInstanceNodeHierarchyPO> noApproveNodeHierarchyList) {
+        log.info("创建审批流程无审批人自动通过的审批事项信息:workflowInstanceCode={},workflowNodeCode={},noApproveNodeHierarchyList={}", workflowInstanceCode, workflowNodeDTO.getWorkflowNodeCode(), noApproveNodeHierarchyList);
+        List<WorkflowInstanceNodeRecipientPO> instanceNodeRecipientPOList = new java.util.ArrayList<>();
         noApproveNodeHierarchyList.forEach(nodeHierarchy -> {
-            EmsWorkflowInstanceNodeRecipientPO instanceNodeRecipientPO = new EmsWorkflowInstanceNodeRecipientPO();
+            WorkflowInstanceNodeRecipientPO instanceNodeRecipientPO = new WorkflowInstanceNodeRecipientPO();
             instanceNodeRecipientPO.setWorkflowInstanceCode(workflowInstanceCode);
-            instanceNodeRecipientPO.setAssociationCode(associationCode);
             instanceNodeRecipientPO.setHierarchyCode(nodeHierarchy.getHierarchyCode());
             instanceNodeRecipientPO.setWorkflowNodeCode(nodeHierarchy.getWorkflowNodeCode());
             instanceNodeRecipientPO.setApprovalUserCode(CommonConstant.SYSTEM);
@@ -174,9 +171,9 @@ public abstract class AbstractWorkflowNodeStrategy implements WorkflowNode, Init
         nodeRecipientService.saveBatch(instanceNodeRecipientPOList);
     }
 
-    protected void createInstanceNodeAutoPassRecipient(String workflowInstanceCode, String associationCode, WorkflowNodeDTO workflowNodeDTO, List<EmsWorkflowInstanceNodeHierarchyPO> autoPassNodeHierarchyList) {
-        log.info("创建审批流程节点审批事项:workflowInstanceCode={},associationCode={},workflowNodeCode={},autoPassNodeHierarchyList={}", workflowInstanceCode, associationCode, workflowNodeDTO.getWorkflowNodeCode(), autoPassNodeHierarchyList);
-        List<EmsWorkflowInstanceNodeRecipientPO> instanceNodeRecipientPOList = new java.util.ArrayList<>();
+    protected void createInstanceNodeAutoPassRecipient(String workflowInstanceCode, WorkflowNodeDTO workflowNodeDTO, List<WorkflowInstanceNodeHierarchyPO> autoPassNodeHierarchyList) {
+        log.info("创建审批流程节点审批事项:workflowInstanceCode={},workflowNodeCode={},autoPassNodeHierarchyList={}", workflowInstanceCode, workflowNodeDTO.getWorkflowNodeCode(), autoPassNodeHierarchyList);
+        List<WorkflowInstanceNodeRecipientPO> instanceNodeRecipientPOList = new java.util.ArrayList<>();
         autoPassNodeHierarchyList.forEach(nodeHierarchy -> {
             if (ObjectUtil.isNotEmpty(nodeHierarchy.getApprovalUserCode())) {
                 List<String> approvalUserCodeList = Arrays.asList(nodeHierarchy.getApprovalUserCode().split(","));
@@ -188,9 +185,8 @@ public abstract class AbstractWorkflowNodeStrategy implements WorkflowNode, Init
 
                 for (String approvalUserCode : approvalUserCodeList) {
                     AccountDTO accountListDTO = accountListDTOMap.get(approvalUserCode);
-                    EmsWorkflowInstanceNodeRecipientPO instanceNodeRecipientPO = new EmsWorkflowInstanceNodeRecipientPO();
+                    WorkflowInstanceNodeRecipientPO instanceNodeRecipientPO = new WorkflowInstanceNodeRecipientPO();
                     instanceNodeRecipientPO.setWorkflowInstanceCode(workflowInstanceCode);
-                    instanceNodeRecipientPO.setAssociationCode(associationCode);
                     instanceNodeRecipientPO.setHierarchyCode(nodeHierarchy.getHierarchyCode());
                     instanceNodeRecipientPO.setWorkflowNodeCode(nodeHierarchy.getWorkflowNodeCode());
                     instanceNodeRecipientPO.setApprovalUserCode(approvalUserCode);
@@ -225,10 +221,10 @@ public abstract class AbstractWorkflowNodeStrategy implements WorkflowNode, Init
         nodeRecipientService.saveBatch(instanceNodeRecipientPOList);
     }
 
-    protected void createInstanceNodeRecipient(String workflowInstanceCode, String associationCode, WorkflowNodeDTO workflowNodeDTO, List<EmsWorkflowInstanceNodeHierarchyPO> nodeHierarchyList) {
-        log.info("创建审批流程节点审批事项:workflowInstanceCode={},associationCode={},workflowNodeCode={},nodeHierarchyList={}", workflowInstanceCode, associationCode, workflowNodeDTO.getWorkflowNodeCode(), nodeHierarchyList);
-        List<EmsWorkflowInstanceNodeRecipientPO> instanceNodeRecipientPOList = new java.util.ArrayList<>();
-        for (EmsWorkflowInstanceNodeHierarchyPO instanceNodeHierarchyPO : nodeHierarchyList) {
+    protected void createInstanceNodeRecipient(String workflowInstanceCode, WorkflowNodeDTO workflowNodeDTO, List<WorkflowInstanceNodeHierarchyPO> nodeHierarchyList) {
+        log.info("创建审批流程节点审批事项:workflowInstanceCode={},workflowNodeCode={},nodeHierarchyList={}", workflowInstanceCode, workflowNodeDTO.getWorkflowNodeCode(), nodeHierarchyList);
+        List<WorkflowInstanceNodeRecipientPO> instanceNodeRecipientPOList = new java.util.ArrayList<>();
+        for (WorkflowInstanceNodeHierarchyPO instanceNodeHierarchyPO : nodeHierarchyList) {
             if (ObjectUtil.isEmpty(instanceNodeHierarchyPO.getApprovalUserCode())) {
                 log.info("审批层次无审批人跳过创建审批事项，{}", instanceNodeHierarchyPO);
                 continue;
@@ -239,10 +235,9 @@ public abstract class AbstractWorkflowNodeStrategy implements WorkflowNode, Init
 
             Map<String, AccountDTO> accountListDTOMap = accountListDTOList.stream().collect(Collectors.toMap(AccountDTO::getAccountCode, accountListDTO -> accountListDTO));
             for (String approvalUserCode : approvalUserCodeList) {
-                log.info("创建用户审批流程节点审批事项:workflowInstanceCode={},associationCode={},workflowNodeCode={},approvalUserCode={}", workflowInstanceCode, associationCode, workflowNodeDTO.getWorkflowNodeCode(), approvalUserCode);
-                EmsWorkflowInstanceNodeRecipientPO instanceNodeRecipientPO = new EmsWorkflowInstanceNodeRecipientPO();
+                log.info("创建用户审批流程节点审批事项:workflowInstanceCode={},workflowNodeCode={},approvalUserCode={}", workflowInstanceCode, workflowNodeDTO.getWorkflowNodeCode(), approvalUserCode);
+                WorkflowInstanceNodeRecipientPO instanceNodeRecipientPO = new WorkflowInstanceNodeRecipientPO();
                 instanceNodeRecipientPO.setWorkflowInstanceCode(workflowInstanceCode);
-                instanceNodeRecipientPO.setAssociationCode(associationCode);
                 instanceNodeRecipientPO.setHierarchyCode(instanceNodeHierarchyPO.getHierarchyCode());
                 instanceNodeRecipientPO.setWorkflowNodeCode(instanceNodeHierarchyPO.getWorkflowNodeCode());
                 instanceNodeRecipientPO.setApprovalUserCode(approvalUserCode);
@@ -276,14 +271,14 @@ public abstract class AbstractWorkflowNodeStrategy implements WorkflowNode, Init
         nodeRecipientService.saveBatch(instanceNodeRecipientPOList);
     }
 
-    protected void endWorkflowInstance(EmsWorkflowInstancePO instancePO, WorkflowNodeDTO node) {
+    protected void endWorkflowInstance(WorkflowInstancePO instancePO, WorkflowNodeDTO node) {
         log.info("结束审批流程:workflowInstanceCode={}", instancePO.getWorkflowInstanceCode());
         workflowInstanceService.endWorkflowInstance(instancePO.getWorkflowInstanceCode(), WorkflowStatusEnum.FINISHED.getCode(), "");
         //发送审批结束mq通知
         flowEngineMqProducer.sendWorkflowFinishedMq(instancePO.getWorkflowInstanceCode(), WorkflowStatusEnum.FINISHED);
     }
 
-    protected void jumpNextNode(EmsWorkflowInstancePO instancePO, WorkflowNodeDTO node) {
+    protected void jumpNextNode(WorkflowInstancePO instancePO, WorkflowNodeDTO node) {
         log.info("跳转下一节点:workflowInstanceCode={},node={}", instancePO.getWorkflowInstanceCode(), node);
         //更新实例节点状态为已审批
         workflowInstanceNodeService.updateStatus(instancePO.getWorkflowInstanceCode(), node.getWorkflowNodeCode(), WorkflowStatusEnum.APPROVED, null, DateUtil.date());
