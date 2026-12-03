@@ -6,7 +6,7 @@ spring:
     druid:
       url: jdbc:mysql://localhost:3306/flow-engine?useUnicode=true&characterEncoding=utf-8&serverTimezone=GMT%2B8&allowMultiQueries=true
       username: root
-      password: Lx@202206
+      password: *
       driver-class-name: com.mysql.cj.jdbc.Driver
   mvc:
     servlet:
