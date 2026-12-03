@@ -20,7 +20,7 @@ export default defineConfig(({ mode }) => ({
     port: 3000,
     proxy: {
       '/flow': {
-        target: 'http://localhost:8080',
+        target: 'http://localhost:8080/flow',
         changeOrigin: true,
       },
     },

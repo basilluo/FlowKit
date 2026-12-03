@@ -67,7 +67,7 @@ FlowKit/
 <dependency>
     <groupId>com.basil.flow</groupId>
     <artifactId>flow-engine-core</artifactId>
-    <version>2.0-SNAPSHOT</version>
+    <version>open_3.0-SNAPSHOT</version>
 </dependency>
 ```
 
@@ -77,7 +77,7 @@ FlowKit/
 <dependency>
     <groupId>com.basil.flow</groupId>
     <artifactId>biz-flow-api</artifactId>
-    <version>2.0-SNAPSHOT</version>
+    <version>open_3.0-SNAPSHOT</version>
 </dependency>
 ```
 
@@ -85,7 +85,7 @@ FlowKit/
 <dependency>
     <groupId>com.basil.flow</groupId>
     <artifactId>flow-ui</artifactId>
-    <version>2.0-SNAPSHOT</version>
+    <version>open_3.0-SNAPSHOT</version>
 </dependency>
 ```
 
@@ -115,7 +115,7 @@ mybatis-plus:
 
 ### 3. 初始化数据库
 
-在你的数据库中创建 FlowKit 所需的表，见 [数据库表结构](#数据库表结构) 章节。
+在你的数据库中创建 FlowKit 所需的表，见 init_db.sql。
 
 ### 4. 实现 SPI 接口
 
@@ -178,6 +178,42 @@ public class MyOrganizationQueryService implements OrganizationQueryService {
 ```
 
 > 如果你暂时不需要对接组织和用户体系，FlowKit 提供了默认的空实现（`DefaultAccountQueryService`、`DefaultOrganizationQueryService`），可用于本地开发和测试。
+
+---
+
+## 前端页面
+
+FlowKit 提供基于 Vue3 + Element Plus 的前端界面，包含审批中心、流程设计器、流程分配和模拟提交等功能模块。
+
+### 审批中心
+
+工作流实例的统一管理页面，支持按审批编码查询，展示流程编码、流程名称、状态、业务类型、提交人、提交时间、当前处理人等信息，可进行审批详情查看和替换审批人操作。
+
+![审批中心-工作流实例列表](img/img_v3_02181_c3ae4cef-2cdb-4243-8f8f-bc8e980c096g.jpg)
+
+### 审批详情
+
+点击"审批详情"可查看流程的完整审批链路，包括各节点的审批人、审批状态、到达时间等信息，支持实时追踪流程进度。
+
+![审批详情弹窗](img/img_v3_02181_38b6b86c-a70b-4a2c-85d9-fa8c4280d0eg.jpg)
+
+### 流程设计器
+
+画布式流程设计器，左侧提供节点类型面板（开始、审批、抄送、条件分支、结束），支持拖拽连线快速构建审批流程。
+
+![流程设计器画布](img/img_v3_02181_076e16fd-4850-4152-9dc7-30540318902g.jpg)
+
+### 节点属性配置
+
+选中节点后右侧显示属性面板，可配置节点名称、审批方式、条件分支等内容。支持 if / elif / else 多分支配置，每个分支可独立编辑或删除。
+
+![节点属性-条件分支配置](img/img_v3_02181_be4caa37-dd93-4ccd-a5ec-6701961b068g.jpg)
+
+### 条件配置
+
+点击"编辑条件"打开条件配置弹窗，支持定义条件组（AND / OR 逻辑），选择业务参数作为左值，配置运算符和右值，实现灵活的条件分支路由。
+
+![条件配置弹窗](img/img_v3_02181_b347fb48-5edb-4edb-b8cb-2f554dcf7f4g.jpg)
 
 ---
 

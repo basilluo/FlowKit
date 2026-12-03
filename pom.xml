@@ -13,7 +13,7 @@
     <artifactId>FlowKit</artifactId>
     <groupId>com.basil.flow</groupId>
     <packaging>pom</packaging>
-    <version>2.0-SNAPSHOT</version>
+    <version>open_3.0-SNAPSHOT</version>
 
     <modules>
         <module>biz-flow-common</module>
@@ -27,7 +27,7 @@
     <properties>
         <java.version>1.8</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <biz-flow-parent.version>2.0-SNAPSHOT</biz-flow-parent.version>
+        <biz-flow-parent.version>open_3.0-SNAPSHOT</biz-flow-parent.version>
         <mybatis-plus.version>3.5.3.1</mybatis-plus.version>
         <druid.version>1.2.3</druid.version>
         <hutool.version>5.8.22</hutool.version>
