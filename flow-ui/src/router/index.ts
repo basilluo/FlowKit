@@ -84,6 +84,12 @@ const router = createRouter({
       component: () => import('@/views/workflow/WorkflowMockSubmit.vue'),
       meta: { title: '模拟提交' },
     },
+      {
+          path: '/event/definition',
+          name: 'EventDefinitionList',
+          component: () => import('@/views/event/EventDefinitionList.vue'),
+          meta: {title: '事件定义'},
+      },
   ],
 })
 

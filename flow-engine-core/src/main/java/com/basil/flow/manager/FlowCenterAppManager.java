@@ -209,9 +209,9 @@ public class FlowCenterAppManager {
         afterCommitExecutor.execute(() -> {
             log.info("WorkflowManagerAppManager-replaceApprovalUser：推送oa消息");
             //推送原审批人oa已办消息
-            flowEngineMqProducer.sendOaEvent(instancePO.getWorkflowCode(), instancePO.getWorkflowInstanceCode(), null, WorkflowSendEventTypeEnum.APPROVAL_DONE, param.getOldApproveUserCode());
+            flowEngineMqProducer.sendMsgEvent(instancePO.getWorkflowCode(), instancePO.getWorkflowInstanceCode(), null, WorkflowSendEventTypeEnum.APPROVAL_DONE, param.getOldApproveUserCode());
             //推送新审批人oa待办消息
-            flowEngineMqProducer.sendOaEvent(instancePO.getWorkflowCode(), instancePO.getWorkflowInstanceCode(), null, WorkflowSendEventTypeEnum.APPROVAL_TODO, param.getNewApproveUserCode());
+            flowEngineMqProducer.sendMsgEvent(instancePO.getWorkflowCode(), instancePO.getWorkflowInstanceCode(), null, WorkflowSendEventTypeEnum.APPROVAL_TODO, param.getNewApproveUserCode());
 
         });
     }

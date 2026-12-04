@@ -16,10 +16,14 @@
           <el-icon><Setting /></el-icon>
           <span>工作流定义</span>
         </el-menu-item>
-        <el-menu-item index="/workflow/mock-submit">
-          <el-icon><Upload /></el-icon>
-          <span>模拟提交</span>
+        <el-menu-item index="/event/definition">
+          <el-icon><Bell /></el-icon>
+          <span>事件定义</span>
         </el-menu-item>
+        <el-menu-item index="/workflow/mock-submit">
+                  <el-icon><Upload /></el-icon>
+                  <span>模拟提交</span>
+                </el-menu-item>
       </el-menu>
     </aside>
     <main class="main-content">

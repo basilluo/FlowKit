@@ -12,6 +12,8 @@ import com.basil.flow.common.enums.*;
 import com.basil.flow.service.WorkflowInstanceNodeRecipientService;
 import com.basil.flow.service.WorkflowInstanceNodeService;
 import com.basil.flow.service.WorkflowInstanceService;
+import com.basil.flow.core.event.EventContext;
+import com.basil.flow.core.event.EventHandlerExecutor;
 import com.basil.flow.model.WorkflowNodeDTO;
 import com.basil.flow.model.WorkflowSnapshotDTO;
 import com.basil.flow.model.po.WorkflowInstanceNodeHierarchyPO;
@@ -52,6 +54,8 @@ public abstract class AbstractWorkflowNodeStrategy implements WorkflowNode, Init
     private FlowEngineMqProducer flowEngineMqProducer;
     @Resource
     private PlatformTransactionManager transactionManager;
+    @Resource
+    private EventHandlerExecutor eventHandlerExecutor;
 
     private TransactionTemplate transactionTemplate;
 
@@ -121,13 +125,15 @@ public abstract class AbstractWorkflowNodeStrategy implements WorkflowNode, Init
 
     /**
      * 节点执行完成
-     *
-     * @param node       节点信息
-     * @param instancePO
+     * <p>
+     * 节点只负责将触发时机和上下文传给事件触发器，
+     * 具体的事件查询、排序、执行逻辑在 EventHandlerExecutor 中完成
      */
     @Override
     public void afterExecute(WorkflowInstancePO instancePO, WorkflowNodeDTO node) {
         log.info("节点后置执行完成:instancePO={},node={}", instancePO, node);
+        EventContext context = EventContext.of(instancePO, node);
+        eventHandlerExecutor.trigger("AFTER_LEAVE", context);
     }
 
     /**

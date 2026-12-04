@@ -508,6 +508,43 @@
                 </el-button>
               </div>
             </template>
+
+            <!-- 节点事件配置 -->
+            <el-divider content-position="left">节点事件</el-divider>
+            <div class="event-section">
+              <el-button
+                v-if="!isViewMode"
+                type="primary"
+                plain
+                size="small"
+                @click="openEventDialog"
+                style="width: 100%"
+              >
+                <el-icon><Plus /></el-icon>
+                配置事件
+              </el-button>
+              <div class="event-list" v-if="selectedNode.data?.eventList?.length">
+                <div
+                  v-for="(event, index) in selectedNode.data!.eventList"
+                  :key="event.eventId"
+                  class="event-item"
+                >
+                  <span class="event-name">{{ event.eventName }}</span>
+                  <el-tag size="small" type="info" style="margin-left: auto; flex-shrink: 0">节点执行后</el-tag>
+                  <el-button
+                    v-if="!isViewMode"
+                    link
+                    type="danger"
+                    size="small"
+                    @click="removeEvent(index)"
+                    style="flex-shrink: 0"
+                  >
+                    <el-icon><Delete /></el-icon>
+                  </el-button>
+                </div>
+              </div>
+              <div v-else class="empty-hint">暂未配置事件</div>
+            </div>
           </el-form>
         </div>
       </div>
@@ -592,6 +629,51 @@
         <el-button @click="viewConditionDrawerVisible = false">关闭</el-button>
       </template>
     </el-drawer>
+
+    <!-- 节点事件配置对话框 -->
+    <el-dialog
+      v-model="eventDialogVisible"
+      title="配置节点事件"
+      width="500px"
+      :close-on-click-modal="false"
+    >
+      <el-form :model="eventForm" label-width="100px" size="default">
+        <el-form-item label="选择事件">
+          <el-select
+            v-model="eventForm.eventCode"
+            placeholder="请选择事件定义"
+            style="width: 100%"
+            filterable
+            @change="onEventChange"
+          >
+            <el-option
+              v-for="evt in enabledEvents"
+              :key="evt.eventCode"
+              :label="evt.eventName"
+              :value="evt.eventCode"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="触发时机">
+          <el-tag type="info">节点执行后</el-tag>
+        </el-form-item>
+        <el-form-item label="参数配置">
+          <el-input
+            v-model="eventForm.paramSchema"
+            type="textarea"
+            :rows="6"
+            placeholder="选择事件后自动带出参数格式，可在此基础上修改"
+          />
+          <div style="color: #909399; font-size: 12px; margin-top: 4px">
+            JSON 格式，支持 ${workflowInstanceCode} 等占位符，执行时自动替换
+          </div>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="eventDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="confirmAddEvent">确定</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -624,6 +706,7 @@ import {
   type GraphConditionGroup,
   type GraphConditionItem,
   type EnumOption,
+  type NodeEvent,
 } from '@/types/workflow'
 import {
   getApprovalRuleList,
@@ -633,6 +716,7 @@ import {
   graphGetWorkflowDetail,
 } from '@/api/workflowDefinition'
 import { getAccountList } from '@/api/account'
+import { getEnabledEventDefinitions } from '@/api/eventDefinition'
 import ConditionDefinition from '@/components/ConditionDefinition.vue'
 
 const route = useRoute()
@@ -699,6 +783,88 @@ const editingConditionGroupList = ref<any[]>([])
 const viewConditionDrawerVisible = ref(false)
 const viewingConditionGroup = ref<GraphConditionGroup | null>(null)
 const viewingBranchName = ref('')
+
+// 节点事件相关
+const eventDialogVisible = ref(false)
+const enabledEvents = ref<any[]>([])
+const eventForm = reactive({
+  eventCode: '',
+  paramSchema: '',
+})
+
+// 加载启用的事件定义列表
+async function loadEnabledEvents() {
+  try {
+    const result: any = await getEnabledEventDefinitions()
+    enabledEvents.value = result?.list || result || []
+  } catch (e: any) {
+    console.warn('加载事件定义列表失败', e)
+  }
+}
+
+// 打开事件配置对话框
+function openEventDialog() {
+  eventForm.eventCode = ''
+  eventForm.paramSchema = ''
+  eventDialogVisible.value = true
+}
+
+// 选择事件变化时，自动带出参数格式
+function onEventChange(eventCode: string) {
+  const selectedEvent = enabledEvents.value.find((e) => e.eventCode === eventCode)
+  if (selectedEvent && selectedEvent.paramSchema) {
+    eventForm.paramSchema = selectedEvent.paramSchema
+  } else {
+    eventForm.paramSchema = ''
+  }
+}
+
+// 确认添加事件
+function confirmAddEvent() {
+  if (!eventForm.eventCode) {
+    ElMessage.warning('请选择事件')
+    return
+  }
+
+  const selectedEvent = enabledEvents.value.find((e) => e.eventCode === eventForm.eventCode)
+  if (!selectedEvent) return
+
+  const node = selectedNode.value
+  if (!node) {
+    ElMessage.warning('请先选择一个节点')
+    return
+  }
+
+  if (!node.data) {
+    node.data = {}
+  }
+  if (!node.data.eventList) {
+    node.data.eventList = []
+  }
+
+  // 检查是否已添加
+  if (node.data.eventList.some((e: NodeEvent) => e.eventCode === eventForm.eventCode)) {
+    ElMessage.warning('该事件已添加')
+    return
+  }
+
+  node.data.eventList.push({
+    eventId: `evt_${Date.now()}`,
+    eventCode: selectedEvent.eventCode,
+    eventName: selectedEvent.eventName,
+    triggerPoint: 'AFTER_LEAVE',
+    paramSchema: eventForm.paramSchema || undefined,
+  })
+
+  eventDialogVisible.value = false
+  ElMessage.success('事件配置成功')
+}
+
+// 删除节点事件
+function removeEvent(index: number) {
+  if (!selectedNode.value?.data?.eventList) return
+  selectedNode.value.data.eventList.splice(index, 1)
+}
 
 // 格式化条件项显示（查看模式）
 const formatConditionItem = (item: any) => {
@@ -772,6 +938,7 @@ const businessParamOptions = computed(() =>
 // 初始化
 onMounted(async () => {
   await loadOptions()
+  await loadEnabledEvents()
 
   if (isEdit.value) {
     await loadGraphWorkflow()
@@ -902,6 +1069,13 @@ const loadGraphWorkflow = async () => {
               sortOrder: b.sortOrder,
               conditionGroup: b.conditionGroup,
             })),
+            eventList: node.eventList?.map((e: any) => ({
+              eventId: `evt_${e.eventCode}`,
+              eventCode: e.eventCode,
+              eventName: e.eventName,
+              triggerPoint: e.triggerPoint,
+              paramSchema: e.paramSchema,
+            })) || [],
           },
         }
         // 加载条件分支节点完成
@@ -1423,6 +1597,12 @@ const handleSave = async () => {
         sortOrder: b.sortOrder,
         conditionGroup: b.conditionGroup,
       })),
+      eventList: node.data?.eventList?.map((e) => ({
+        eventId: e.eventId,
+        eventCode: e.eventCode,
+        triggerPoint: e.triggerPoint,
+        paramSchema: e.paramSchema,
+      })),
     }))
 
     // 构建连线数据
@@ -1895,6 +2075,50 @@ const handleSave = async () => {
       border-radius: 8px;
       flex-wrap: wrap;
     }
+  }
+}
+
+.event-section {
+  padding: 8px 0;
+
+  .event-list {
+    margin-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .event-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    background: #f9f9f9;
+    border-radius: 8px;
+    min-height: 40px;
+    flex-wrap: wrap;
+
+    .el-tag {
+      flex-shrink: 0;
+    }
+
+    .event-name {
+      flex: 1;
+      font-size: 13px;
+      color: #303133;
+      word-break: break-all;
+      min-width: 100px;
+    }
+  }
+
+  .empty-hint {
+    margin-top: 8px;
+    padding: 12px;
+    text-align: center;
+    color: #c0c4cc;
+    font-size: 12px;
+    background: #fafafa;
+    border-radius: 8px;
   }
 }
 </style>

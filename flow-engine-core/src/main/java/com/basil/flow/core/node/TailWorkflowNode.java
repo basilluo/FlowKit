@@ -64,6 +64,7 @@ public class TailWorkflowNode extends AbstractWorkflowNodeStrategy {
     @Override
     public void afterExecute(WorkflowInstancePO instancePO, WorkflowNodeDTO node) {
         log.info("节点执行后置处理:instancePO={},node={}", instancePO, node);
+        super.afterExecute(instancePO, node);
         //尾节点处理结束后审批流程结束，找出流程中的所有审批人员，推送一条流程办结消息到oa
         List<WorkflowInstanceNodeRecipientPO> recipientPOList = nodeRecipientService.getByInstanceCode(instancePO.getWorkflowInstanceCode());
         if (ObjectUtil.isEmpty(recipientPOList)) {
@@ -71,6 +72,6 @@ public class TailWorkflowNode extends AbstractWorkflowNodeStrategy {
         }
         List<String> userCodeList = recipientPOList.stream().map(WorkflowInstanceNodeRecipientPO::getApprovalUserCode).filter(approvalUserCode -> !CommonConstant.SYSTEM.equals(approvalUserCode)).collect(Collectors.toList());
         String userCodeStr = String.join(",", userCodeList);
-        flowEngineMqProducer.sendOaEvent(instancePO.getWorkflowCode(), instancePO.getWorkflowInstanceCode(), node.getWorkflowNodeCode(), WorkflowSendEventTypeEnum.WORKFLOW_FINISH, userCodeStr);
+        flowEngineMqProducer.sendMsgEvent(instancePO.getWorkflowCode(), instancePO.getWorkflowInstanceCode(), node.getWorkflowNodeCode(), WorkflowSendEventTypeEnum.WORKFLOW_FINISH, userCodeStr);
     }
 }

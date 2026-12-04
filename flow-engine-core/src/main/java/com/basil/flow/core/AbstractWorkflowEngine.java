@@ -116,14 +116,14 @@ public abstract class AbstractWorkflowEngine implements WorkflowEngine {
         }
         afterCommitExecutor.execute(() -> {
             log.info("审批流程:workflowInstanceCode={},nodeCode={},审批已办推送oa事件", workflowInstanceCode, instancePO.getCurrentSerialNum());
-            flowEngineMqProducer.sendOaEvent(instancePO.getWorkflowCode(), instancePO.getWorkflowInstanceCode(), node.getWorkflowNodeCode(), WorkflowSendEventTypeEnum.APPROVAL_DONE, approvalUserCode);
+            flowEngineMqProducer.sendMsgEvent(instancePO.getWorkflowCode(), instancePO.getWorkflowInstanceCode(), node.getWorkflowNodeCode(), WorkflowSendEventTypeEnum.APPROVAL_DONE, approvalUserCode);
             //如果节点是或签，给该节点的其他审批人(刚被置为已失效)推一条已办消息
             if (WorkflowApprovalMethodEnum.ANY_ONE.getCode().equals(node.getApprovalMethod())) {
                 log.info("开始执行节点其他已失效审批人已办推送oa事件:workflowInstanceCode={},nodeCode={}", workflowInstanceCode, node.getWorkflowNodeCode());
                 List<WorkflowInstanceNodeRecipientPO> nodeExpiredRecipientPOS = nodeRecipientService.getNodeExpiredRecipientList(instancePO.getWorkflowInstanceCode(), node.getWorkflowNodeCode());
                 List<String> expiredApprovalUserCodes = nodeExpiredRecipientPOS.stream().map(WorkflowInstanceNodeRecipientPO::getApprovalUserCode).collect(Collectors.toList());
                 String receiverCode = String.join(",", expiredApprovalUserCodes);
-                flowEngineMqProducer.sendOaEvent(instancePO.getWorkflowCode(), instancePO.getWorkflowInstanceCode(), node.getWorkflowNodeCode(), WorkflowSendEventTypeEnum.APPROVAL_DONE, receiverCode);
+                flowEngineMqProducer.sendMsgEvent(instancePO.getWorkflowCode(), instancePO.getWorkflowInstanceCode(), node.getWorkflowNodeCode(), WorkflowSendEventTypeEnum.APPROVAL_DONE, receiverCode);
 
             }
             if (finalNextNode != null) {
@@ -165,7 +165,7 @@ public abstract class AbstractWorkflowEngine implements WorkflowEngine {
         }
         afterCommitExecutor.execute(() -> {
             log.info("审批流程:workflowInstanceCode={},nodeCode={},审批推送已办oa事件", workflowInstanceCode, instancePO.getCurrentSerialNum());
-            flowEngineMqProducer.sendOaEvent(instancePO.getWorkflowCode(), instancePO.getWorkflowInstanceCode(), node.getWorkflowNodeCode(), WorkflowSendEventTypeEnum.APPROVAL_DONE, approvalUserCode);
+            flowEngineMqProducer.sendMsgEvent(instancePO.getWorkflowCode(), instancePO.getWorkflowInstanceCode(), node.getWorkflowNodeCode(), WorkflowSendEventTypeEnum.APPROVAL_DONE, approvalUserCode);
         });
     }
 

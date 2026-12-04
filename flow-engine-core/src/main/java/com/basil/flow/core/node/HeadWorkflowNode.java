@@ -54,6 +54,7 @@ public class HeadWorkflowNode extends AbstractWorkflowNodeStrategy {
     @Override
     public void afterExecute(WorkflowInstancePO instancePO, WorkflowNodeDTO node) {
         log.info("节点执行后置处理:instancePO={},node={}", instancePO, node);
+        super.afterExecute(instancePO, node);
         //生成节点推送oa我的申请任务（因为oa没有我的申请消息接口推送，所以，需要将头节点上的提交人推一条待办消息过去，会出现在oa的我的请求tab下）
         List<WorkflowInstanceNodeRecipientPO> recipientPOList = nodeRecipientService.getByInstanceAndNodeCode(instancePO.getWorkflowInstanceCode(), node.getWorkflowNodeCode());
         //头节点只会有一个审批人那就是提交人自己，所以只需要取第一个审批事项就行
@@ -61,7 +62,7 @@ public class HeadWorkflowNode extends AbstractWorkflowNodeStrategy {
             return;
         }
         WorkflowInstanceNodeRecipientPO recipientPO = recipientPOList.get(0);
-        flowEngineMqProducer.sendOaEvent(instancePO.getWorkflowCode(), instancePO.getWorkflowInstanceCode(), node.getWorkflowNodeCode(), WorkflowSendEventTypeEnum.APPROVAL_TODO, recipientPO.getApprovalUserCode());
+        flowEngineMqProducer.sendMsgEvent(instancePO.getWorkflowCode(), instancePO.getWorkflowInstanceCode(), node.getWorkflowNodeCode(), WorkflowSendEventTypeEnum.APPROVAL_TODO, recipientPO.getApprovalUserCode());
     }
 
     @Override

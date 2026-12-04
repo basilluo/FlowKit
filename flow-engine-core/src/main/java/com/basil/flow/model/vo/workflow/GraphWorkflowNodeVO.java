@@ -56,4 +56,9 @@ public class GraphWorkflowNodeVO {
      * 条件分支配置
      */
     private List<GraphWorkflowNodeBranchVO> branches;
+
+    /**
+     * 节点事件配置列表
+     */
+    private List<GraphWorkflowNodeEventVO> eventList;
 }

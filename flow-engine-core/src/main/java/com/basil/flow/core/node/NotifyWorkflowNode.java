@@ -112,6 +112,7 @@ public class NotifyWorkflowNode extends AbstractWorkflowNodeStrategy {
     @Override
     public void afterExecute(WorkflowInstancePO instancePO, WorkflowNodeDTO node) {
         log.info("节点执行后置处理:instancePO={},node={}", instancePO, node);
+        super.afterExecute(instancePO, node);
         //生成节点推送oa待办任务
         //找出所有节点抄送任务
         List<WorkflowNotifyRecordPO> notifyRecordPOList = notifyRecordService.getByInstanceAndNodeCode(instancePO.getWorkflowInstanceCode(), node.getWorkflowNodeCode());
@@ -121,6 +122,6 @@ public class NotifyWorkflowNode extends AbstractWorkflowNodeStrategy {
         }
         List<String> notifyUserCodeList = notifyRecordPOList.stream().map(WorkflowNotifyRecordPO::getNotifyUserCode).filter(approvalUserCode -> !CommonConstant.SYSTEM.equals(approvalUserCode)).collect(Collectors.toList());
         String notifyUserCodeStr = StrUtil.join(",", notifyUserCodeList);
-        flowEngineMqProducer.sendOaEvent(instancePO.getWorkflowCode(), instancePO.getWorkflowInstanceCode(), node.getWorkflowNodeCode(), WorkflowSendEventTypeEnum.APPROVAL_NOTIFY, notifyUserCodeStr);
+        flowEngineMqProducer.sendMsgEvent(instancePO.getWorkflowCode(), instancePO.getWorkflowInstanceCode(), node.getWorkflowNodeCode(), WorkflowSendEventTypeEnum.APPROVAL_NOTIFY, notifyUserCodeStr);
     }
 }
