@@ -8,7 +8,6 @@
 
 ## 特性
 
-- **双引擎架构**：序列号引擎（线性审批）+ 图引擎（可视化拖拽、条件分支）
 - **完整的流程操作**：创建实例、提交审批、通过/驳回、加签、转交、替换审批人
 - **条件分支**：支持 if / elif / else 多分支路由，条件组支持 AND / OR / NOT 递归嵌套
 - **可插拔审批规则**：内置指定人、提交人、直属上级等规则，通过 SPI 扩展自定义规则
@@ -16,6 +15,7 @@
 - **流程快照**：实例创建时快照流程定义，运行期间不受模板变更影响
 - **分布式安全**：Redis 分布式锁 + 事务后置执行，保证并发场景下的数据一致性
 - **前端设计器**：基于 Vue3 + Element Plus 的画布式流程设计器（可独立部署用于流程模板管理）
+- **事件系统**：支持在流程节点上配置后处理事件，内置消息通知、数据同步、集成调用三种类型，支持自定义扩展和异步执行
 
 ---
 
@@ -32,12 +32,10 @@ FlowKit/
 └── devops/              # Dockerfile
 ```
 
-**第三方集成只需引入 3 个模块**：
+**第三方集成只需引入 2 个模块**：
 
 | 模块 | 作用 |
 |---|---|
-| `biz-flow-api` | DTO 和 SPI 接口定义（`AccountQueryService`、`ApprovalRule` 等） |
-| `biz-flow` | 数据持久层（表结构、Mapper、Service） |
 | `flow-engine-core` | 引擎核心，包含 `WorkflowEngine` 接口及全部流程执行逻辑 |
 | `flow-ui` | 简易前端页面，也配置流程 |
 
@@ -215,6 +213,30 @@ FlowKit 提供基于 Vue3 + Element Plus 的前端界面，包含审批中心、
 
 ![条件配置弹窗](flow-ui/img/img_v3_02181_b347fb48-5edb-4edb-b8cb-2f554dcf7f4g.jpg)
 
+### 事件定义
+
+事件定义管理页面，支持创建和管理事件。事件分为四种类型：
+
+| 分类              | 说明       | Bean 名称                   | 参数说明                                                  |
+|-----------------|----------|---------------------------|-------------------------------------------------------|
+| **NOTIFY**      | 消息通知（内置） | `notifyEventHandler`      | 通知类型、模板编码、接收人，支持 `${submitUserCode}` 等占位符             |
+| **DATA**        | 数据同步（内置） | `dataEventHandler`        | 数据源标识、同步类型                                            |
+| **INTEGRATION** | 集成调用（内置） | `integrationEventHandler` | API 地址、请求方式、请求头、请求体，支持 `${workflowInstanceCode}` 等占位符 |
+| **CUSTOM**      | 自定义事件    | 用户指定                      | 用户自行实现 `FlowEventHandler` 接口                          |
+
+新增内置类型事件时，系统自动带出对应的 Bean 名称和参数模板，用户只需填写事件编码、名称和具体参数值即可。
+
+### 节点事件配置
+
+在图引擎流程设计器中，选中任意节点后，右侧属性面板底部提供"节点事件"配置区域：
+
+1. 点击"配置事件"按钮，弹出事件选择对话框
+2. 从下拉列表选择已定义的事件（支持过滤）
+3. 选择后自动带出该事件的参数模板，可直接修改占位符或硬编码值
+4. 确认后事件绑定到当前节点，触发时机固定为"节点执行后"
+
+流程运行时，节点执行完成后自动触发绑定的事件。支持同步和异步两种执行模式，由事件定义的 `defaultAsync` 字段控制。
+
 ---
 
 ## WorkflowEngine 接口
@@ -352,6 +374,73 @@ public class AmountParam implements BusinessWorkflowParamBase {
 - 流程设计器的条件配置界面会自动显示"报销金额"作为可选左值
 - 流程实例创建时，引擎通过 `getValue()` 获取实际值进行条件判断
 
+### 自定义事件处理器 `FlowEventHandler`
+
+实现 `FlowEventHandler` 接口并注册为 Spring Bean，即可作为自定义事件被节点引用：
+
+```java
+
+@Component
+public class MyCustomEventHandler implements FlowEventHandler {
+
+    @Override
+    public String getEventCode() {
+        return "my_custom_event";
+    }
+
+    @Override
+    public String getEventName() {
+        return "我的自定义事件";
+    }
+
+    @Override
+    public String getParamSchema() {
+        return "{\n" +
+                "    \"action\": \"${businessType}\",\n" +
+                "    \"instanceCode\": \"${workflowInstanceCode}\"\n" +
+                "}";
+    }
+
+    @Override
+    public EventExecuteResult execute(Map<String, Object> params) {
+        EventContext context = (EventContext) params.get("context");
+        // 从 context 获取流程信息，执行业务逻辑
+        return EventExecuteResult.success("执行成功");
+    }
+}
+```
+
+在事件定义页面选择"自定义事件"类型，填写 Bean 名称（如 `myCustomEventHandler`），即可在流程节点中配置使用。
+
+`EventHandlerRegistry` 在应用启动时自动扫描并注册所有 `FlowEventHandler` 实现。
+
+### 事件执行机制
+
+```
+节点执行完成
+    │
+    ▼
+AbstractWorkflowNodeStrategy.afterExecute()
+    │
+    ├── 构建 EventContext（workflowCode, instanceCode, nodeCode, submitUserCode 等）
+    │
+    ▼
+EventHandlerExecutor.trigger("AFTER_LEAVE", context)
+    │
+    ├── 查询节点绑定的事件配置（按 execOrder 排序）
+    │
+    ├── 逐个执行：
+    │     ├── 解析处理器（内置从注册表获取，自定义从 Spring 容器按 beanName 获取）
+    │     ├── 构建参数（paramSchema 中的 ${xxx} 占位符替换为上下文实际值）
+    │     └── 同步/异步执行（由事件定义的 defaultAsync 控制）
+    │
+    ▼
+节点后续逻辑（MQ 推送等）
+```
+
+支持的占位符：`${workflowCode}`、`${workflowInstanceCode}`、`${workflowNodeCode}`、`${submitUserCode}`、`${businessCode}`、
+`${businessType}`、`${businessSnapshot}`。
+
 ---
 
 ## 架构设计
@@ -477,6 +566,13 @@ AbstractWorkflowNodeStrategy
 | `t_workflow_distribute`  | 业务类型 + 组织 → 流程模板映射 |
 | `t_ems_push_task`        | 消息推送任务             |
 | `t_ems_push_task_record` | 推送记录               |
+
+### 事件系统
+
+| 表名                      | 说明                                    |
+|-------------------------|---------------------------------------|
+| `t_event_definition`    | 事件定义表（事件编码、名称、分类、参数 Schema、异步配置等）     |
+| `t_workflow_node_event` | 节点事件绑定表（节点与事件的关联关系、触发时机、执行顺序、节点级参数配置） |
 
 > 所有表共享基础字段：`id`、`gmt_create`、`gmt_modified`、`creator`、`modifier`、`is_deleted`、`remark`。
 
