@@ -58,6 +58,10 @@ public class FlowManagerAppManager {
     private WorkflowNodeBranchService workflowNodeBranchService;
     @Resource
     private WorkflowTransitionService workflowTransitionService;
+    @Resource
+    private WorkflowNodeEventService workflowNodeEventService;
+    @Resource
+    private EventDefinitionService eventDefinitionService;
 
 
     /**
@@ -1293,6 +1297,15 @@ public class FlowManagerAppManager {
             saveGraphTransitions(workflowCode, addDO.getEdgeList(), nodeIdToCodeMap, branchIdToCodeMap);
         }
 
+        // 8. 保存节点事件
+        for (int i = 0; i < addDO.getNodeList().size(); i++) {
+            GraphWorkflowNodeAddDO nodeAddDO = addDO.getNodeList().get(i);
+            WorkflowNodePO nodePO = nodePOList.get(i);
+            if (nodeAddDO.getEventList() != null && !nodeAddDO.getEventList().isEmpty()) {
+                saveNodeEvents(workflowCode, nodePO.getWorkflowNodeCode(), nodeAddDO.getEventList());
+            }
+        }
+
         return workflowCode;
     }
 
@@ -1336,6 +1349,8 @@ public class FlowManagerAppManager {
         // 删除旧的连线
         workflowTransitionService.remove(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<WorkflowTransitionPO>()
                 .eq(WorkflowTransitionPO::getWorkflowCode, workflowCode));
+        // 删除旧的节点事件
+        workflowNodeEventService.deleteByWorkflowCode(workflowCode);
         // 删除旧的节点
         workflowNodeService.remove(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<WorkflowNodePO>()
                 .eq(WorkflowNodePO::getWorkflowCode, workflowCode));
@@ -1384,6 +1399,15 @@ public class FlowManagerAppManager {
         // 8. 保存连线
         if (editDO.getEdgeList() != null) {
             saveGraphTransitions(workflowCode, editDO.getEdgeList(), nodeIdToCodeMap, branchIdToCodeMap);
+        }
+
+        // 9. 保存节点事件
+        for (int i = 0; i < editDO.getNodeList().size(); i++) {
+            GraphWorkflowNodeAddDO nodeAddDO = editDO.getNodeList().get(i);
+            WorkflowNodePO nodePO = nodePOList.get(i);
+            if (nodeAddDO.getEventList() != null && !nodeAddDO.getEventList().isEmpty()) {
+                saveNodeEvents(workflowCode, nodePO.getWorkflowNodeCode(), nodeAddDO.getEventList());
+            }
         }
     }
 
@@ -1449,6 +1473,12 @@ public class FlowManagerAppManager {
             List<WorkflowNodeBranchPO> branches = branchMap.get(nodePO.getWorkflowNodeCode());
             if (branches != null) {
                 nodeVO.setBranches(buildBranchVOList(branches,conditionGroupMap));
+            }
+
+            // 节点事件
+            List<WorkflowNodeEventPO> events = workflowNodeEventService.getByNodeCode(nodePO.getWorkflowNodeCode());
+            if (events != null && !events.isEmpty()) {
+                nodeVO.setEventList(buildEventVOList(events));
             }
 
             nodeVOList.add(nodeVO);
@@ -1826,6 +1856,45 @@ public class FlowManagerAppManager {
         groupVO.setChildGroups(buildConditionGroupVOListRecursive(childGroups));
 
         return groupVO;
+    }
+
+    /**
+     * 保存节点事件
+     */
+    private void saveNodeEvents(String workflowCode, String nodeCode, List<GraphWorkflowNodeEventAddDO> eventAddDOs) {
+        for (GraphWorkflowNodeEventAddDO eventAddDO : eventAddDOs) {
+            WorkflowNodeEventPO po = new WorkflowNodeEventPO();
+            po.setWorkflowCode(workflowCode);
+            po.setNodeCode(nodeCode);
+            po.setEventCode(eventAddDO.getEventCode());
+            po.setTriggerPoint(eventAddDO.getTriggerPoint() != null ? eventAddDO.getTriggerPoint() : com.basil.flow.common.enums.EventTriggerPointEnum.AFTER_LEAVE.getCode());
+            po.setExecOrder(0);
+            po.setEnabled(true);
+            po.setParamSchema(eventAddDO.getParamSchema());
+            workflowNodeEventService.save(po);
+        }
+    }
+
+    /**
+     * 构建节点事件 VO 列表
+     */
+    private List<GraphWorkflowNodeEventVO> buildEventVOList(List<WorkflowNodeEventPO> eventPOList) {
+        return eventPOList.stream().map(po -> {
+            GraphWorkflowNodeEventVO vo = new GraphWorkflowNodeEventVO();
+            vo.setEventCode(String.valueOf(po.getEventCode()));
+            vo.setTriggerPoint(po.getTriggerPoint());
+            vo.setExecOrder(po.getExecOrder());
+            vo.setEnabled(po.getEnabled());
+            vo.setParamSchema(po.getParamSchema());
+
+            // 查询事件名称
+            EventDefinitionPO eventDef = eventDefinitionService.getByEventCode(po.getEventCode());
+            if (eventDef != null) {
+                vo.setEventName(eventDef.getEventName());
+            }
+
+            return vo;
+        }).collect(Collectors.toList());
     }
 
 }

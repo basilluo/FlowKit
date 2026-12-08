@@ -478,6 +478,7 @@ CREATE TABLE `t_workflow_node_event`
     `trigger_point` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci  NOT NULL COMMENT '触发时机(BEFORE_ENTER：进入节点前 AFTER_LEAVE：离开节点后)',
     `exec_order`    int                                                           NOT NULL DEFAULT 0 COMMENT '执行顺序（小的先执行）',
     `enabled`       tinyint(1) NOT NULL DEFAULT 1 COMMENT '是否启用',
+    `param_schema` text CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL COMMENT '参数配置（JSON 格式，节点级别可覆盖事件定义的默认值）',
     `gmt_create`    datetime                                                      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `creator`       varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci  NOT NULL DEFAULT '' COMMENT '创建人',
     `gmt_modified`  datetime NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP COMMENT '修改时间',

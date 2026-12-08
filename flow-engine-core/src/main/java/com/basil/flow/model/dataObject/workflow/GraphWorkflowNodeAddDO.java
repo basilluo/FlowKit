@@ -60,4 +60,10 @@ public class GraphWorkflowNodeAddDO {
      */
     @Valid
     private List<GraphNodeBranchAddDO> branches;
+
+    /**
+     * 节点事件配置列表
+     */
+    @Valid
+    private List<GraphWorkflowNodeEventAddDO> eventList;
 }

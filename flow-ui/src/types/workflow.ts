@@ -47,7 +47,17 @@ export interface CanvasNode {
     recipientList?: NodeRecipient[]
     branches?: NodeBranch[] // 条件分支节点的分支配置
     conditionGroups?: GraphConditionGroup[] // 节点条件组
+      eventList?: NodeEvent[] // 节点事件配置
   }
+}
+
+/** 节点事件 */
+export interface NodeEvent {
+    eventId: string       // 前端唯一标识
+    eventCode: string     // 事件定义编码
+    eventName: string     // 事件名称
+    triggerPoint: string  // 触发时机（固定 AFTER_LEAVE）
+    paramSchema?: string  // 参数配置（来自事件定义的 paramSchema）
 }
 
 /** 节点接收者 */

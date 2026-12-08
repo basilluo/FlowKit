@@ -19,8 +19,8 @@ public class FlowEngineMqProducer {
         log.info("[MQ已禁用] sendWorkflowFinishedMq: workflowInstanceCode={}, status={}", workflowInstanceCode, statusEnum);
     }
 
-    public void sendOaEvent(String workflowCode, String workflowInstanceCode, String workflowNodeCode,
-                            WorkflowSendEventTypeEnum typeEnum, String eventParam) {
+    public void sendMsgEvent(String workflowCode, String workflowInstanceCode, String workflowNodeCode,
+                             WorkflowSendEventTypeEnum typeEnum, String eventParam) {
         log.info("[MQ已禁用] sendOaEvent: workflowInstanceCode={}, nodeCode={}, type={}", workflowInstanceCode, workflowNodeCode, typeEnum);
     }
 

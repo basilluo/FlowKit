@@ -24,6 +24,10 @@
             <groupId>mysql</groupId>
             <artifactId>mysql-connector-java</artifactId>
         </dependency>
+        <!-- <dependency>
+             <groupId>com.github.davidfantasy</groupId>
+             <artifactId>mybatis-plus-generator-ui</artifactId>
+         </dependency>-->
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>

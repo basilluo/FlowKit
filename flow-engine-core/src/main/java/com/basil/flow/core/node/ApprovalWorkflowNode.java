@@ -111,14 +111,6 @@ public class ApprovalWorkflowNode extends AbstractWorkflowNodeStrategy {
     @Override
     public void afterExecute(WorkflowInstancePO instancePO, WorkflowNodeDTO node) {
         log.info("节点执行后置处理:instancePO={},node={}", instancePO, node);
-        //生成节点推送oa待办任务
-        //查询出该节点待办任务
-        List<WorkflowInstanceNodeRecipientPO> recipientPOList = nodeRecipientService.getByInstanceAndNodeCode(instancePO.getWorkflowInstanceCode(), node.getWorkflowNodeCode());
-        if (ObjectUtil.isEmpty(recipientPOList)) {
-            return;
-        }
-        List<String> userCodeList = recipientPOList.stream().map(WorkflowInstanceNodeRecipientPO::getApprovalUserCode).filter(approvalUserCode -> !CommonConstant.SYSTEM.equals(approvalUserCode)).collect(Collectors.toList());
-        String userCodeStr = String.join(",", userCodeList);
-        flowEngineMqProducer.sendOaEvent(instancePO.getWorkflowCode(), instancePO.getWorkflowInstanceCode(), node.getWorkflowNodeCode(), WorkflowSendEventTypeEnum.APPROVAL_TODO, userCodeStr);
+        super.afterExecute(instancePO, node);
     }
 }
