@@ -1867,7 +1867,7 @@ public class FlowManagerAppManager {
             po.setWorkflowCode(workflowCode);
             po.setNodeCode(nodeCode);
             po.setEventCode(eventAddDO.getEventCode());
-            po.setTriggerPoint(eventAddDO.getTriggerPoint() != null ? eventAddDO.getTriggerPoint() : "AFTER_LEAVE");
+            po.setTriggerPoint(eventAddDO.getTriggerPoint() != null ? eventAddDO.getTriggerPoint() : com.basil.flow.common.enums.EventTriggerPointEnum.AFTER_LEAVE.getCode());
             po.setExecOrder(0);
             po.setEnabled(true);
             po.setParamSchema(eventAddDO.getParamSchema());

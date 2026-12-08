@@ -121,6 +121,8 @@ public abstract class AbstractWorkflowNodeStrategy implements WorkflowNode, Init
         log.info("节点前置执行完成:instancePO={},node={}", instancePO, node);
         //更新实例节点状态为审批中
         workflowInstanceNodeService.updateStatus(instancePO.getWorkflowInstanceCode(), node.getWorkflowNodeCode(), WorkflowStatusEnum.APPROVING, DateUtil.date(), null);
+        EventContext context = EventContext.of(instancePO, node);
+        eventHandlerExecutor.trigger(com.basil.flow.common.enums.EventTriggerPointEnum.BEFORE_EXECUTE.getCode(), context);
     }
 
     /**
@@ -133,7 +135,7 @@ public abstract class AbstractWorkflowNodeStrategy implements WorkflowNode, Init
     public void afterExecute(WorkflowInstancePO instancePO, WorkflowNodeDTO node) {
         log.info("节点后置执行完成:instancePO={},node={}", instancePO, node);
         EventContext context = EventContext.of(instancePO, node);
-        eventHandlerExecutor.trigger("AFTER_LEAVE", context);
+        eventHandlerExecutor.trigger(com.basil.flow.common.enums.EventTriggerPointEnum.AFTER_LEAVE.getCode(), context);
     }
 
     /**

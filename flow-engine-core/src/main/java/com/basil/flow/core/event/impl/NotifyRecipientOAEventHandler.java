@@ -4,7 +4,9 @@ import cn.hutool.core.util.ObjectUtil;
 import com.basil.flow.api.param.EventExecuteResult;
 import com.basil.flow.api.param.FlowEventHandler;
 import com.basil.flow.common.constants.CommonConstant;
+import com.basil.flow.common.enums.EventTriggerPointEnum;
 import com.basil.flow.common.enums.WorkflowSendEventTypeEnum;
+import com.basil.flow.common.enums.WorkflowStatusEnum;
 import com.basil.flow.model.po.WorkflowInstanceNodeRecipientPO;
 import com.basil.flow.mq.producer.FlowEngineMqProducer;
 import com.basil.flow.service.WorkflowInstanceNodeRecipientService;
@@ -70,27 +72,12 @@ public class NotifyRecipientOAEventHandler implements FlowEventHandler {
     @Override
     public String getParamSchema() {
         return "{\n" +
-                "    \"type\": \"object\",\n" +
-                "    \"properties\": {\n" +
-                "        \"notifyType\": {\n" +
-                "            \"type\": \"string\",\n" +
-                "            \"enum\": [\"SMS\", \"EMAIL\", \"OA\"],\n" +
-                "            \"description\": \"通知类型\"\n" +
-                "        },\n" +
-                "        \"templateCode\": {\n" +
-                "            \"type\": \"string\",\n" +
-                "            \"description\": \"模板编码\"\n" +
-                "        },\n" +
-                "        \"receiver\": {\n" +
-                "            \"type\": \"string\",\n" +
-                "            \"description\": \"接收人编码\"\n" +
-                "        },\n" +
-                "        \"params\": {\n" +
-                "            \"type\": \"object\",\n" +
-                "            \"description\": \"模板参数\"\n" +
-                "        }\n" +
-                "    },\n" +
-                "    \"required\": [\"notifyType\", \"receiver\"]\n" +
+                "    \"notifyType\": \"EMAIL\",\n" +
+                "    \"eventType\": \"eventType\",\n" +
+                "    \"receiver\": \"${submitUserCode}\",\n" +
+                "    \"workflowCode\": \"${workflowCode}\",\n" +
+                "    \"workflowInstanceCode\": \"${workflowInstanceCode}\",\n" +
+                "    \"workflowNodeCode\": \"${workflowNodeCode}\"\n" +
                 "}";
     }
 
@@ -99,6 +86,7 @@ public class NotifyRecipientOAEventHandler implements FlowEventHandler {
         String workflowCode = (String) params.get("workflowCode");
         String workflowInstanceCode = (String) params.get("workflowInstanceCode");
         String workflowNodeCode = (String) params.get("workflowNodeCode");
+        String eventType = (String) params.get("eventType");
 
         if (workflowNodeCode == null || workflowInstanceCode == null) {
             return EventExecuteResult.fail("缺少必填参数: workflowNodeCode, workflowInstanceCode");
@@ -107,15 +95,18 @@ public class NotifyRecipientOAEventHandler implements FlowEventHandler {
         log.info("发送消息通知: workflowCode={}, workflowInstanceCode={}, workflowNodeCode={}", workflowCode, workflowInstanceCode, workflowNodeCode);
 
         try {
-            // TODO: 根据 notifyType 调用不同的通知渠道
-            // SMS -> 短信服务
-            // EMAIL -> 邮件服务
-            // WECHAT -> 微信通知
             //生成节点推送oa待办任务
             //查询出该节点待办任务
             List<WorkflowInstanceNodeRecipientPO> recipientPOList = nodeRecipientService.getByInstanceAndNodeCode(workflowInstanceCode, workflowNodeCode);
             if (ObjectUtil.isEmpty(recipientPOList)) {
                 return EventExecuteResult.fail("消息通知发送失败: " + "没有找到待办任务");
+            }
+            if (EventTriggerPointEnum.BEFORE_EXECUTE.getCode().equals(eventType)) {
+                //过滤出待处理的待办任务
+                recipientPOList = recipientPOList.stream().filter(recipientPO -> WorkflowStatusEnum.PENDING.getCode().equals(recipientPO.getStatus())).collect(Collectors.toList());
+            } else if (EventTriggerPointEnum.AFTER_LEAVE.getCode().equals(eventType)) {
+                //过滤出处理的那些待办任务
+                recipientPOList = recipientPOList.stream().filter(recipientPO -> WorkflowStatusEnum.APPROVED.getCode().equals(recipientPO.getStatus()) || WorkflowStatusEnum.INVALID.getCode().equals(recipientPO.getStatus())).collect(Collectors.toList());
             }
             List<String> userCodeList = recipientPOList.stream().map(WorkflowInstanceNodeRecipientPO::getApprovalUserCode).filter(approvalUserCode -> !CommonConstant.SYSTEM.equals(approvalUserCode)).collect(Collectors.toList());
             String userCodeStr = String.join(",", userCodeList);

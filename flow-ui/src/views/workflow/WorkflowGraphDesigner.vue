@@ -530,7 +530,7 @@
                   class="event-item"
                 >
                   <span class="event-name">{{ event.eventName }}</span>
-                  <el-tag size="small" type="info" style="margin-left: auto; flex-shrink: 0">节点执行后</el-tag>
+                  <el-tag size="small" type="info" style="margin-left: auto; flex-shrink: 0">{{ getTriggerPointLabel(event.triggerPoint) }}</el-tag>
                   <el-button
                     v-if="!isViewMode"
                     link
@@ -655,7 +655,14 @@
           </el-select>
         </el-form-item>
         <el-form-item label="触发时机">
-          <el-tag type="info">节点执行后</el-tag>
+          <el-select v-model="eventForm.triggerPoint" style="width: 100%">
+            <el-option
+              v-for="opt in triggerPointOptions"
+              :key="opt.value"
+              :label="opt.label"
+              :value="opt.value"
+            />
+          </el-select>
         </el-form-item>
         <el-form-item label="参数配置">
           <el-input
@@ -789,8 +796,15 @@ const eventDialogVisible = ref(false)
 const enabledEvents = ref<any[]>([])
 const eventForm = reactive({
   eventCode: '',
+  triggerPoint: 'AFTER_LEAVE',
   paramSchema: '',
 })
+
+// 触发时机选项
+const triggerPointOptions = [
+  { value: 'AFTER_LEAVE', label: '节点执行后' },
+  { value: 'BEFORE_EXECUTE', label: '节点执行前' },
+]
 
 // 加载启用的事件定义列表
 async function loadEnabledEvents() {
@@ -805,6 +819,7 @@ async function loadEnabledEvents() {
 // 打开事件配置对话框
 function openEventDialog() {
   eventForm.eventCode = ''
+  eventForm.triggerPoint = 'AFTER_LEAVE'
   eventForm.paramSchema = ''
   eventDialogVisible.value = true
 }
@@ -842,9 +857,9 @@ function confirmAddEvent() {
     node.data.eventList = []
   }
 
-  // 检查是否已添加
-  if (node.data.eventList.some((e: NodeEvent) => e.eventCode === eventForm.eventCode)) {
-    ElMessage.warning('该事件已添加')
+  // 检查是否已添加（同一事件 + 同一触发时机）
+  if (node.data.eventList.some((e: NodeEvent) => e.eventCode === eventForm.eventCode && e.triggerPoint === eventForm.triggerPoint)) {
+    ElMessage.warning('该事件在此触发时机下已添加')
     return
   }
 
@@ -852,7 +867,7 @@ function confirmAddEvent() {
     eventId: `evt_${Date.now()}`,
     eventCode: selectedEvent.eventCode,
     eventName: selectedEvent.eventName,
-    triggerPoint: 'AFTER_LEAVE',
+    triggerPoint: eventForm.triggerPoint,
     paramSchema: eventForm.paramSchema || undefined,
   })
 
@@ -864,6 +879,12 @@ function confirmAddEvent() {
 function removeEvent(index: number) {
   if (!selectedNode.value?.data?.eventList) return
   selectedNode.value.data.eventList.splice(index, 1)
+}
+
+// 获取触发时机标签
+function getTriggerPointLabel(triggerPoint: string): string {
+  const opt = triggerPointOptions.find((o) => o.value === triggerPoint)
+  return opt?.label || triggerPoint
 }
 
 // 格式化条件项显示（查看模式）
